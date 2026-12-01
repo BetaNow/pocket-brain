@@ -187,6 +187,12 @@ body.drag main { outline: 3px dashed var(--primary); outline-offset: -10px; bord
 .hwc.on { background: var(--secondary-container); color: var(--on-secondary-container); outline: 2px solid var(--primary); }
 .stat { display: flex; gap: 8px; flex-wrap: wrap; }
 @media (pointer: coarse) { textarea, select, input { font-size: 16px !important; } }
+/* Snackbar M3 : message court et discret */
+#snack { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translate(-50%, 20px); opacity: 0; pointer-events: none; z-index: 20;
+  max-width: min(560px, calc(100vw - 32px)); background: var(--on-surface); color: var(--surface); border-radius: 4px; padding: 12px 8px 12px 16px; font-size: 14px;
+  display: flex; align-items: center; gap: 8px; box-shadow: 0 4px 12px rgba(0,0,0,.3); transition: opacity .2s, transform .2s; }
+#snack.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+#snack button { color: var(--primary-container); padding: 6px 10px; flex: none; }
 </style>
 </head>
 <body>
@@ -214,6 +220,7 @@ body.drag main { outline: 3px dashed var(--primary); outline-offset: -10px; bord
   </div>
 </div></footer>
 
+<div id="snack" role="status" aria-live="polite"><span></span></div>
 <div class="scrim" id="scrim" hidden></div>
 <aside class="sheet" id="drawer" aria-label="Conversations">
   <div class="sheethead"><span>Conversations</span><button class="icon" data-close title="Fermer"><span class="ms">close</span></button></div>
@@ -258,6 +265,7 @@ body.drag main { outline: 3px dashed var(--primary); outline-offset: -10px; bord
           <option value="q4f16">q4f16 (GPU, fp16)</option><option value="q4">q4 (CPU / GPU sans fp16)</option>
         </select>
       </div>
+      <label class="chk" title="Coupe les images et réduit le contexte pour consommer moins de mémoire. Activé automatiquement après un plantage.">Mode économe (moins de mémoire) <input id="o-lite" type="checkbox"></label>
       <button id="load" class="primary"><span class="ms">play_arrow</span>Charger le modèle</button>
       <div class="info" id="mem"></div>
     </div>
@@ -1017,8 +1025,8 @@ async function detect() {
     for (const t of tips) { const d = document.createElement("div"); d.textContent = t; h.appendChild(d); }
     $("tips").appendChild(h);
   }
-  if (!isSecureContext) warn("Page ouverte en file:// : pas de cache, le modèle sera retéléchargé à chaque fois. Lancez <code>python3 serve.py</code> et ouvrez http://localhost:8000.");
-  else if (!crossOriginIsolated) warn("Isolation cross-origin absente : le mode CPU n'utilisera qu'un seul cœur. Servez la page avec <code>serve.py</code> pour le multithread.");
+  if (!isSecureContext) snack("Page ouverte sans serveur : le modèle ne sera pas gardé en cache.");
+  else if (!crossOriginIsolated) jlog("info", "isolation cross-origin absente : mode CPU sur un seul cœur");
 }
 function warn(html) { const d = document.createElement("div"); d.className = "warn"; d.innerHTML = html; els.chat.prepend(d); }
 
@@ -1356,15 +1364,26 @@ function startLoad(cfg) {
 let loadedCfg = null;
 const CRASH_KEY = "gemma4-loading";
 function clearCrashFlag() { try { localStorage.removeItem(CRASH_KEY); } catch {} }
+// Snackbar : message court en bas de l'écran, avec une action facultative.
+let snackTimer = null;
+function snack(text, action, onAction) {
+  const el = $("snack"); el.querySelector("span").textContent = text;
+  el.querySelector("button")?.remove();
+  if (action) { const b = document.createElement("button"); b.textContent = action; b.onclick = () => { el.classList.remove("show"); onAction(); }; el.appendChild(b); }
+  el.classList.add("show"); clearTimeout(snackTimer); snackTimer = setTimeout(() => el.classList.remove("show"), 7000);
+}
+function setLite(on) { caps.lite = !!on; $("o-lite").checked = !!on; saveOpts(); updateChoices(); refresh(); }
+$("o-lite").addEventListener("change", () => { caps.lite = $("o-lite").checked; updateChoices(); refresh();
+  if (ready) $("o-hint").textContent = "Mode économe : rechargez le modèle pour l'appliquer."; });
 function checkPreviousCrash() {
   let prev = null;
   try { prev = JSON.parse(localStorage.getItem(CRASH_KEY)); } catch {}
   clearCrashFlag();
   if (!prev || Date.now() - prev.t > 30 * 60 * 1000) return;
-  caps.lite = true;
-  warn(`Le dernier chargement (${MODELS[prev.model]?.name || prev.model}, ${ENGINE_LABEL[prev.engine] || prev.engine}) a fait planter l'onglet, sans doute par manque de mémoire. Mode économe activé : images désactivées et contexte réduit. Fermez d'autres onglets ou applis.`);
-  const l = lighter(prev.model);
-  if (l) { els.model.value = l; warn(`Modèle plus léger sélectionné : ${MODELS[l].name}.`); }
+  const was = els.model.value, l = lighter(prev.model);
+  setLite(true);
+  if (l) { els.model.value = l; saveOpts(); updateChoices(); }
+  snack(`${MODELS[prev.model]?.name || prev.model} a manqué de mémoire. Mode économe activé${l ? `, ${MODELS[l].name} sélectionné` : ""}.`, "Annuler", () => { setLite(false); els.model.value = was; saveOpts(); updateChoices(); });
 }
 els.load.onclick = async () => {
   if (busy) return;
@@ -1582,7 +1601,7 @@ function renderBot(raw, meta, done) {
 // ---------- Options (mémorisées sur l'appareil) ----------
 const OPT_KEY = "gemma4-options-v1";
 const optEls = { ctx: $("o-ctx"), topk: $("o-topk"), topp: $("o-topp"), comp: $("o-comp"), thr: $("o-thr"), sys: $("o-sys"),
-  maxtok: els.maxtok, temp: els.temp, think: els.think, model: els.model };
+  maxtok: els.maxtok, temp: els.temp, think: els.think, model: els.model, lite: $("o-lite") };
 function saveOpts() {
   const o = {}; for (const [k, e] of Object.entries(optEls)) o[k] = e.type === "checkbox" ? e.checked : e.value;
   try { localStorage.setItem(OPT_KEY, JSON.stringify(o)); } catch {}
@@ -1839,6 +1858,7 @@ refresh();
 detect().then(async () => {
   let saved = null; try { saved = JSON.parse(localStorage.getItem(OPT_KEY))?.model; } catch {}
   if (!saved && (caps.os === "iOS" || caps.os === "iPadOS")) els.model.value = "Q06";
+  caps.lite = $("o-lite").checked;
   checkPreviousCrash(); await refreshSys(); updateChoices(); refresh(); });
 </script>
 </body>
