@@ -296,6 +296,7 @@ body.drag main { outline: 3px dashed var(--primary); outline-offset: -10px; bord
       <div class="info" id="caps"></div>
       <div class="info" id="store"><span id="storetext"></span></div>
       <button id="cache-btn" class="outlined"><span class="ms">download_for_offline</span>Modèles téléchargés</button>
+      <div id="diagbox"></div>
       <div id="cachepanel" hidden></div>
       <div class="tips" id="tips"></div>
     </div>
@@ -829,11 +830,18 @@ function installWgslFix() {
       dev.createShaderModule = (d) => { const c = fixWGSL(d.code); if (c !== d.code) { wgslFixed++; d = { ...d, code: c }; } return csm(d); };
       post({ type: "log", text: "contournement WGSL f16/textureStore actif (" + (this.info?.vendor || "?") + ")" });
     }
-    dev.addEventListener?.("uncapturederror", (e) => { if (self.DEBUG) post({ type: "log", text: "WebGPU : " + String(e.error?.message).split("\n")[0] }); });
+    let nGpuErr = 0;
+    dev.addEventListener?.("uncapturederror", (e) => { if (nGpuErr++ < 20) post({ type: "log", level: "gpu", text: "WebGPU " + (e.error?.constructor?.name || "") + " : " + String(e.error?.message).slice(0, 600) }); });
+    dev.lost?.then((i) => post({ type: "log", level: "gpu", text: `GPU perdu (${i.reason}) : ${i.message}` }));
+    post({ type: "log", text: `GPU : ${this.info?.vendor} ${this.info?.architecture} · fonctions demandées : ${[...(desc?.requiredFeatures || [])].join(", ") || "aucune"}` });
     return dev;
   };
   GPUAdapter.prototype.__fixInstalled = true;
 }
+
+self.addEventListener("error", (e) => post({ type: "log", level: "error", text: "worker : " + e.message }));
+self.addEventListener("unhandledrejection", (e) => post({ type: "log", level: "error", text: "worker (promesse) : " + String(e.reason?.stack || e.reason).slice(0, 1500) }));
+post({ type: "log", text: "worker démarré" });
 
 // Choix de la carte graphique (PC à deux GPU) : on impose powerPreference à toutes les demandes d'adaptateur,
 // y compris celles faites en interne par LiteRT-LM et ONNX Runtime.
@@ -857,7 +865,7 @@ self.onmessage = async ({ data }) => {
     else if (data.type === "stop") { if (engine === "litert") { lStopped = true; lConv?.cancel(); } else stopper?.interrupt(); }
   } catch (e) {
     console.error(e);
-    post({ type: "error", text: String(e?.message || e) });
+    post({ type: "error", text: String(e?.message || e), stack: String(e?.stack || "").slice(0, 2000) });
   }
 };
 </script>
@@ -871,7 +879,12 @@ const els = { model: $("model"), hw: $("hw"), engine: $("engine"), dtype: $("dty
 
 let worker = null, ready = false, busy = false, textOnly = false, history = [], pendingImage = null, botEl = null;
 
-function setStatus(text, cls = "") { els.stext.textContent = text; els.status.className = cls; els.status.title = text; if (cls === "ready") renderChips(); }
+// Journal des événements (pour le diagnostic) : 200 dernières entrées horodatées.
+const journal = [], T0 = performance.now();
+function jlog(level, text) { journal.push(`${((performance.now() - T0) / 1000).toFixed(1)}s [${level}] ${String(text).slice(0, 2000)}`); if (journal.length > 200) journal.shift(); }
+addEventListener("error", (e) => jlog("error", `${e.message} @ ${e.filename}:${e.lineno}`));
+addEventListener("unhandledrejection", (e) => jlog("error", "promesse : " + String(e.reason?.stack || e.reason)));
+function setStatus(text, cls = "") { jlog(cls || "status", text); els.stext.textContent = text; els.status.className = cls; els.status.title = text; if (cls === "ready") renderChips(); }
 // Pastilles d'état (barre du haut) : modèle, matériel, vitesse, mémoire.
 const HW_ICON = { dgpu: "developer_board", igpu: "laptop_chromebook", cpu: "memory", npu: "neurology" };
 const icon = (name, cls = "") => { const i = document.createElement("span"); i.className = "ms " + cls; i.textContent = name; return i; };
@@ -1298,6 +1311,8 @@ function renderCachePanel() {
     row.append(label, del); p.appendChild(row);
   }
 }
+addDiagButton($("diagbox"), "");
+window.pocketBrainDiagnostic = diagnostic; // accessible depuis la console du navigateur
 $("cache-btn").onclick = async () => { const p = $("cachepanel"); p.hidden = !p.hidden; if (!p.hidden) await updateStore(); };
 
 // Images sur mobile : activées sur les appareils de 8 Go et plus, sauf en mode économe.
@@ -1381,7 +1396,7 @@ function onWorker({ data: m }) {
       const next = pendingSend; pendingSend = null; next?.();
       break;
     }
-    case "log": console.log("[gemma]", m.text); break;
+    case "log": console.log("[gemma]", m.text); jlog(m.level || "moteur", m.text); break;
     case "status": setStatus(m.text); break;
     case "progress":
       els.bar.firstElementChild.style.width = (100 * m.loaded / m.total).toFixed(1) + "%";
@@ -1408,6 +1423,7 @@ function onWorker({ data: m }) {
       convAddBot(answer, parse(m.text).thinking, botMetaLast); break;
     }
     case "error":
+      jlog("error", m.text + (m.stack ? "\n" + m.stack : ""));
       clearCrashFlag();
       if (compressing) { compressing = false; pendingSend = null; stopPhase(); addSys("Compression impossible : " + m.text); }
       if (!ready && loadedCfg?.engine === "litert" && els.engine.value === "auto" && !fallbackTried) {
@@ -1429,12 +1445,44 @@ function onWorker({ data: m }) {
 
 // Diagnostic à copier (pour signaler un problème) : erreur, navigateur, système, GPU, réglages.
 async function diagnostic(err) {
-  let gpu = null;
-  try { const a = await navigator.gpu?.requestAdapter(); if (a) gpu = { vendor: a.info?.vendor, arch: a.info?.architecture, f16: a.features.has("shader-f16"), subgroups: a.features.has("subgroups"), maxBufferMB: Math.round(a.limits.maxBufferSize / 2 ** 20) }; } catch (e) { gpu = "erreur : " + e; }
-  return JSON.stringify({ erreur: err, page: location.href.split("?")[0], date: new Date().toISOString(), ua: navigator.userAgent,
-    os: `${caps.os} ${caps.ver || ""}`.trim(), navigateur: caps.browser, ram: navigator.deviceMemory, coeurs: navigator.hardwareConcurrency,
-    coi: crossOriginIsolated, webgpu: !!navigator.gpu, gpu, webnn: caps.nn, config: loadedCfg && { modele: loadedCfg.model, moteur: loadedCfg.engine, materiel: loadedCfg.hw, precision: loadedCfg.dtype },
-    erreurLiteRT: litertErr || undefined }, null, 2);
+  const safe = async (f) => { try { return await f(); } catch (e) { return "erreur : " + e; } };
+  const lim = (l) => { const o = {}; for (const k in l) o[k] = l[k]; return o; };
+  const adapterInfo = async (pp) => { const a = await navigator.gpu?.requestAdapter(pp ? { powerPreference: pp } : {}); if (!a) return null;
+    return { info: { vendor: a.info?.vendor, architecture: a.info?.architecture, device: a.info?.device, description: a.info?.description, subgroupMinSize: a.info?.subgroupMinSize, subgroupMaxSize: a.info?.subgroupMaxSize, isFallbackAdapter: a.info?.isFallbackAdapter },
+      features: [...a.features].sort(), limits: lim(a.limits) }; };
+  const wasmOk = (bytes) => { try { return WebAssembly.validate(new Uint8Array(bytes)); } catch { return false; } };
+  const ua = await safe(async () => navigator.userAgentData ? await navigator.userAgentData.getHighEntropyValues(["platform", "platformVersion", "architecture", "bitness", "model", "fullVersionList", "mobile"]) : null);
+  const storage = await safe(async () => { const e = await navigator.storage.estimate(); return { usageGo: +(e.usage / 1e9).toFixed(2), quotaGo: +(e.quota / 1e9).toFixed(2), persisted: await navigator.storage.persisted?.() }; });
+  const cached = await safe(async () => (await cachedModels()).map((g) => `${g.key} (${(g.size / 1e9).toFixed(2)} Go)`));
+  const pageMem = await safe(async () => crossOriginIsolated && performance.measureUserAgentSpecificMemory ? +((await performance.measureUserAgentSpecificMemory()).bytes / 1e9).toFixed(2) + " Go" : "non mesurable");
+  const cfg = loadedCfg || resolveConfig();
+  return JSON.stringify({
+    erreur: err || null,
+    erreurLiteRT: litertErr || undefined,
+    quand: new Date().toISOString(), page: location.href.split("?")[0], parametres: location.search || undefined,
+    versions: { transformersjs: "4.3.2", litertlm: "0.20.0" },
+    appareil: { userAgent: navigator.userAgent, clientHints: ua, os: caps.os, osVersion: caps.ver, arch: caps.arch, navigateur: caps.browser, mobile: caps.mobile, appleSilicon: caps.appleSilicon,
+      ramAnnonceeGo: navigator.deviceMemory, coeurs: navigator.hardwareConcurrency, ecran: `${screen.width}×${screen.height} @${devicePixelRatio}`, langue: navigator.language,
+      memoireJS: performance.memory ? { utiliseeMo: Math.round(performance.memory.usedJSHeapSize / 2 ** 20), limiteMo: Math.round(performance.memory.jsHeapSizeLimit / 2 ** 20) } : undefined, memoirePage: pageMem },
+    web: { secureContext: isSecureContext, crossOriginIsolated, serviceWorker: !!navigator.serviceWorker?.controller, sharedArrayBuffer: typeof SharedArrayBuffer !== "undefined",
+      webgpu: !!navigator.gpu, webnn: "ml" in navigator, webnnContextes: caps.nn,
+      wasm: { jspi: typeof WebAssembly.Suspending === "function",
+        simd: wasmOk([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,10,1,8,0,65,0,253,15,253,98,11]),
+        relaxedSimd: wasmOk([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,15,1,13,0,65,1,253,15,65,2,253,15,253,128,2,11]),
+        memory64: wasmOk([0,97,115,109,1,0,0,0,5,3,1,4,1]), threads: wasmOk([0,97,115,109,1,0,0,0,5,4,1,3,1,1]) } },
+    gpu: { performant: await safe(() => adapterInfo("high-performance")), econome: caps.igpu ? await safe(() => adapterInfo("low-power")) : undefined,
+      bandePassanteGoS: { gpu: caps.bw && +caps.bw.toFixed(0), igpu: caps.igpuBw && +caps.igpuBw.toFixed(0) } },
+    detection: { webgpu: caps.webgpu, f16: caps.f16, igpu: caps.igpu, npu: caps.npu, npuPourquoi: caps.npuWhy, litertEnEchec: caps.litertBroken, modeEconome: caps.lite },
+    configuration: cfg && { modele: cfg.model, moteur: cfg.engine, materiel: cfg.hw, device: cfg.device, precision: cfg.dtype, power: cfg.power, fichier: cfg.litert?.uri },
+    choixInterface: { modele: els.model.value, materiel: els.hw.value, moteur: els.engine.value, precision: els.dtype.value },
+    reglages: { ...opts(), system: opts().system ? `(${opts().system.length} caractères)` : "", maxTokens: +els.maxtok.value, temperature: +els.temp.value, reflexion: els.think.checked },
+    etat: { pret: ready, occupe: busy, texteSeul: textOnly, contexte: { utilise: ctxUsed, max: ctxMax, exact: ctxExact }, statut: els.status.title },
+    memoire: { estimation: cfg ? memNeed(cfg) : null, disponible: cfg ? memAvail(cfg) : null, serveurLocal: sys || undefined },
+    stockage: storage, modelesEnCache: cached,
+    vitessesMesurees: loadStats(),
+    conversations: { nombre: convs.length, messagesConversationOuverte: cur()?.msgs.length || 0 },
+    journal,
+  }, null, 2);
 }
 function addDiagButton(el, err) {
   const b = document.createElement("button"); b.className = "tonal"; b.style.cssText = "padding:2px 10px;font-size:12px;margin-left:6px";
