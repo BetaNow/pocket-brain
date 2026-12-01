@@ -21,6 +21,8 @@ $ADB logcat -v time -b main -b events -b crash > "$OUT/logcat.txt" 2>/dev/null &
 ( while true; do echo "$(date +%T) $($ADB shell grep MemAvailable /proc/meminfo | awk '{print int($2/1024)}')"; sleep 1; done ) > "$OUT/mem.txt" & MEM=$!
 echo "$(date +%T) départ : $($ADB shell grep MemAvailable /proc/meminfo | awk '{print int($2/1024)}') Mo libres"
 
+# Écran allumé : Android n'ouvre pas la page tant que le téléphone est en veille.
+$ADB shell input keyevent KEYCODE_WAKEUP; sleep 1
 # URL entre apostrophes : sinon le shell du téléphone coupe la commande aux « & ».
 $ADB shell "am start -a android.intent.action.VIEW -d 'http://localhost:8765/repro.html?$QUERY&run=1&id=$ID' com.android.chrome" >/dev/null
 START=$(date +%s); START_HMS=$(date -d @$((START + 6)) +%T)

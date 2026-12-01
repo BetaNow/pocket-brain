@@ -31,7 +31,8 @@ const P = {
   vision: q.get("vision") || "",
   adv: q.get("adv") ? JSON.parse(q.get("adv")) : null,   // ex. {"convert_weights_on_gpu":false}
   act: q.get("act") || "",                               // FLOAT32 | FLOAT16 | INT16 | INT8
-  mtp: q.get("mtp") || "",                               // OFF | ON | ADAPTIVE (décodage spéculatif)
+  mtp: q.get("mtp") || "",
+  purge: q.get("purge") === "1",                         // supprime le modèle du cache après l'essai                               // OFF | ON | ADAPTIVE (décodage spéculatif)
   run: q.get("run") === "1",
   id: q.get("id") || Math.random().toString(36).slice(2, 8),
 };
@@ -167,8 +168,11 @@ async function modelBlob(L) {
     hit = await cache.match(src.url);
     log("download.done");
   }
+  modelUrl = src.url;
   return hit.blob();
 }
+let modelUrl = null;
+async function purgeModel() { if (P.purge && modelUrl) { try { await (await caches.open("gemma4-litert")).delete(modelUrl); log("purged"); } catch {} } }
 
 async function run() {
   await env();
@@ -201,11 +205,12 @@ async function run() {
   log("generate.done", { chunks: n, text: text.slice(0, 300), thought: thought.slice(0, 200), bench, gpuLiveMB: MB(gpu.live), gpuPeakMB: MB(gpu.peak) });
   try { const h = await conv.getHistory(); log("history", { last: JSON.stringify(h.at(-1)).slice(0, 400) }); } catch (x) { log("history.err", { e: String(x) }); }
   await engine.delete();
+  await purgeModel();
   log("DONE", { gpuLiveMB: MB(gpu.live) });
 }
 
 log("page.loaded");
-if (P.run) run().catch((e) => log("FAIL", { error: String(e?.stack || e).slice(0, 1200) }));
+if (P.run) run().catch(async (e) => { await purgeModel(); log("FAIL", { error: String(e?.stack || e).slice(0, 1200) }); });
 </script>
 </body>
 </html>

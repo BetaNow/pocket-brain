@@ -232,6 +232,9 @@ body.drag main { outline: 3px dashed var(--primary); outline-offset: -10px; bord
           <option value="E2B">Gemma 4 E2B (2,3 Go)</option>
           <option value="E4B">Gemma 4 E4B (3,3 Go)</option>
           <option value="Q06">Qwen3 0.6B (0,34 Go, léger)</option>
+          <option value="LFM">LFM3 1.7B (1,4 Go, très rapide · PC)</option>
+          <option value="Q35">Qwen3.5 4B (2,7 Go · PC)</option>
+          <option value="G12">Gemma 4 12B (6,2 Go, le plus capable · PC)</option>
         </select>
       </div>
       <div class="grid2">
@@ -603,7 +606,9 @@ async function ensureConv(past, { maxTokens, temperature, thinking, system, topK
   if (!lConv || lConvKey !== key || lConvLen !== past.length) {
     await lConv?.delete?.().catch(() => {});
     lConv = await lEngine.createConversation({
-      prefillPrefaceOnInit: true, // l'historique est chargé dans le cache KV tout de suite
+      // Historique chargé dans le cache KV tout de suite, mais seulement s'il y en a un : certains
+      // gabarits (Qwen3) lisent messages[0] et échouent sur une conversation vide.
+      prefillPrefaceOnInit: past.length > 0 || !!system,
       preface: {
         messages: [...(system ? [{ role: "system", content: system }] : []), ...past.map((m) => ({ role: m.role, content: textOf(m) }))],
         extra_context: { enable_thinking: thinking },
@@ -870,7 +875,7 @@ function setStatus(text, cls = "") { els.stext.textContent = text; els.status.cl
 // Pastilles d'état (barre du haut) : modèle, matériel, vitesse, mémoire.
 const HW_ICON = { dgpu: "developer_board", igpu: "laptop_chromebook", cpu: "memory", npu: "neurology" };
 const icon = (name, cls = "") => { const i = document.createElement("span"); i.className = "ms " + cls; i.textContent = name; return i; };
-const MODEL_SHORT = { E2B: "Gemma 4 E2B", E4B: "Gemma 4 E4B", Q06: "Qwen3 0.6B" };
+const MODEL_SHORT = { E2B: "Gemma 4 E2B", E4B: "Gemma 4 E4B", Q06: "Qwen3 0.6B", LFM: "LFM3 1.7B", Q35: "Qwen3.5 4B", G12: "Gemma 4 12B" };
 function renderChips() {
   const c = loadedCfg, el = $("chips"); if (!el || !c) return;
   const st = loadStats()[statKey(c.engine, c.hw, c.model)];
@@ -960,6 +965,7 @@ async function detect() {
   if (caps.mobile) {
     const e4b = [...els.model.options].find((o) => o.value === "E4B");
     e4b.textContent += " — lourd pour un mobile";
+    for (const o of els.model.options) if (MODELS[o.value]?.pcOnly) o.disabled = true;
   }
   caps.npuWhy = !npuRealOS ? `non supporté sous ${caps.os}` : !caps.webnn ? "WebNN désactivé" : "pas de NPU détecté";
   updateChoices();
@@ -1028,7 +1034,16 @@ const MODELS = {
   // Version 4 bits : la version 8 bits est décompressée en float32 sur le GPU par LiteRT-LM (2,8 Go de buffers
   // mesurés sur Android pour un fichier de 0,6 Go), ce qui fait planter les téléphones.
   Q06: { name: "Qwen3 0.6B", litert: { uri: "hf://litert-community/Qwen3-0.6B/Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm", backend: "GPU", vision: false, size: 0.34 },
+    // CPU : la version 4 bits ne compile pas sur CPU, la 8 bits oui (≈ 6 tok/s PC, 2,3 tok/s téléphone).
+    litertCpu: { uri: "hf://litert-community/Qwen3-0.6B/Qwen3-0.6B.litertlm", backend: "CPU", vision: false, size: 0.61 },
     tjs: null, kv: 0.45, ple: 0 },
+  // Modèles « PC » : testés sur RTX PRO 4000 (Chrome, LiteRT-LM 0.20) ; trop lourds pour un téléphone de 8 Go.
+  LFM: { name: "LFM3 1.7B", pcOnly: true, litert: { uri: "https://huggingface.co/litert-community/LFM3-1.7B-LiteRT/resolve/main/LFM3-1.7B_mixed_int4_ekv4096.litertlm", backend: "GPU", vision: false, size: 1.44 },
+    tjs: null, kv: 0.3, ple: 0 },
+  Q35: { name: "Qwen3.5 4B", pcOnly: true, litert: { uri: "https://huggingface.co/litert-community/Qwen3.5-4B/resolve/main/Qwen3.5-4B_mixed_int4_gpu_composite_v0200.litertlm", backend: "GPU", vision: false, size: 2.7 },
+    tjs: null, kv: 0.6, ple: 0 },
+  G12: { name: "Gemma 4 12B", pcOnly: true, litert: { uri: "hf://litert-community/gemma-4-12B-it-litert-lm", backend: "GPU_ARTISAN", vision: true, size: 6.2 },
+    tjs: null, kv: 0.8, ple: 0 },
 };
 const isApple = () => caps.os === "iOS" || caps.os === "iPadOS";
 function hwLabel(h) {
@@ -1045,9 +1060,10 @@ function hwAvail(h) {
 function combo(engine, hw) {
   const a = hwAvail(hw);
   if (!a.ok) return a;
+  if (MODELS[els.model.value].pcOnly && caps.mobile) return { ok: false, why: "trop lourd pour un mobile" };
   if (engine === "tjs" && !MODELS[els.model.value].tjs) return { ok: false, why: "pas d'export transformers.js de ce modèle" };
   if (engine === "litert") {
-    if (hw === "cpu") return { ok: false, why: "LiteRT-LM plante sur CPU avec Gemma 4" };
+    if (hw === "cpu" && !MODELS[els.model.value].litertCpu) return { ok: false, why: "LiteRT-LM plante sur CPU avec Gemma 4" };
     if (hw === "npu") return { ok: false, why: "pas de NPU dans LiteRT-LM web" };
     if (caps.litertBroken) return { ok: false, why: "a échoué sur cet appareil" };
   }
@@ -1069,16 +1085,17 @@ function estimate(engine, hw) {
   const m = loadStats()[statKey(engine, hw)];
   if (m) return { tps: m, measured: true };
   // Sans mesure : le décodage est limité par la bande passante mémoire (~1,3 Go lus par token pour E2B).
-  const gb = { E2B: 1.3, E4B: 2.2, Q06: 0.5 }[els.model.value] || 1.3;
+  const gb = { E2B: 1.3, E4B: 2.2, Q06: 0.5, LFM: 0.9, Q35: 2.2, G12: 4.5 }[els.model.value] || 1.3;
   if (hw === "dgpu" || hw === "igpu") {
     const bw = (hw === "dgpu" ? caps.bw : caps.igpuBw) || (hw === "dgpu" ? 100 : 50);
     return { tps: (bw / gb) * (engine === "litert" ? 0.35 : 0.07), measured: false };
   }
+  if (hw === "cpu" && engine === "litert") return { tps: 5, measured: false };
   return { tps: hw === "npu" ? 1.5 * (1.3 / gb) : 0.8 * (1.3 / gb), measured: false };
 }
 function makeCfg(engine, hw) {
   const power = hw === "igpu" ? "low-power" : "high-performance", model = els.model.value;
-  if (engine === "litert") return { engine, hw, model, device: "litert", dtype: "q4", power, litert: MODELS[model].litert };
+  if (engine === "litert") return { engine, hw, model, device: "litert", dtype: "q4", power, litert: hw === "cpu" && MODELS[model].litertCpu ? MODELS[model].litertCpu : MODELS[model].litert };
   const device = hw === "cpu" ? "wasm" : hw === "npu" ? "webnn-npu" : "webgpu";
   const f16 = hw === "igpu" ? caps.igpuF16 : caps.f16;
   let dtype = els.dtype.value;
@@ -1175,12 +1192,14 @@ function memAvail(cfg) {
     out.parts.push(`VRAM libre ${fmtG(nv.free)} / ${fmtG(nv.total)}`);
     if (cfg?.hw === "dgpu") out.vram = nv.free / GiB;
   }
+  // iPhone / iPad : Safari coupe un onglet bien avant la RAM totale (≈ 1,5 Go utilisables).
+  if (out.ram === null && (caps.os === "iOS" || caps.os === "iPadOS")) { out.ram = 1.5; out.ramGuess = true; }
   // Mobile sans info : on considère qu'environ 40 % de la RAM est disponible pour un onglet.
   if (out.ram === null && caps.mobile && navigator.deviceMemory) out.ram = navigator.deviceMemory * 0.4, out.ramGuess = true;
   return out;
 }
 
-function lighter(model) { return model === "E4B" ? "E2B" : model === "E2B" ? "Q06" : null; }
+function lighter(model) { return { G12: "E4B", E4B: "E2B", Q35: "E2B", E2B: "Q06", LFM: "Q06" }[model] || null; }
 
 function updateMem() {
   const el = $("mem"); if (!el || !caps.os) return;
@@ -1286,7 +1305,7 @@ $("cache-btn").onclick = async () => { const p = $("cachepanel"); p.hidden = !p.
 function mobileVisionOk() { return true; }
 
 // ---------- Chargement ----------
-let fallbackTried = false;
+let fallbackTried = false, litertErr = "";
 function startLoad(cfg) {
   worker?.terminate();
   const src = $("worker-src").textContent;
@@ -1323,7 +1342,7 @@ function checkPreviousCrash() {
 els.load.onclick = async () => {
   if (busy) return;
   closeSheets();
-  fallbackTried = false;
+  fallbackTried = false; litertErr = "";
   const cfg = resolveConfig();
   if (!cfg) { setStatus("Aucune combinaison moteur / matériel disponible sur cet appareil.", "error"); return; }
   await updateStore();
@@ -1393,7 +1412,7 @@ function onWorker({ data: m }) {
       if (compressing) { compressing = false; pendingSend = null; stopPhase(); addSys("Compression impossible : " + m.text); }
       if (!ready && loadedCfg?.engine === "litert" && els.engine.value === "auto" && !fallbackTried) {
         fallbackTried = true;
-        caps.litertBroken = true;
+        caps.litertBroken = true; litertErr = m.text;
         console.warn("LiteRT-LM a échoué, repli sur transformers.js :", m.text);
         startLoad({ ...makeCfg("tjs", loadedCfg.hw), est: estimate("tjs", loadedCfg.hw) });
         updateChoices();
@@ -1402,7 +1421,8 @@ function onWorker({ data: m }) {
       }
       busy = false; els.bar.style.display = "none";
       if (botEl) { botEl.querySelector(".body").textContent += "\n[Erreur] " + m.text; botEl = null; history.pop(); }
-      setStatus("Erreur : " + m.text + (ready ? "" : " — essayez un autre matériel ou une autre précision."), "error");
+      setStatus("Erreur : " + (!ready && litertErr ? `LiteRT-LM : ${litertErr} — puis transformers.js : ${m.text}` : m.text) + (ready ? "" : " — essayez un autre modèle ou un autre matériel."), "error");
+      if (!ready) { const l = lighter(loadedCfg?.model); addSys(`Échec du chargement : ${els.status.title.replace(/^Erreur : /, "")}${l ? ` · essayez ${MODELS[l].name}` : ""}`); }
       refresh(); break;
   }
 }
@@ -1481,7 +1501,7 @@ function renderBot(raw, meta, done) {
 // ---------- Options (mémorisées sur l'appareil) ----------
 const OPT_KEY = "gemma4-options-v1";
 const optEls = { ctx: $("o-ctx"), topk: $("o-topk"), topp: $("o-topp"), comp: $("o-comp"), thr: $("o-thr"), sys: $("o-sys"),
-  maxtok: els.maxtok, temp: els.temp, think: els.think };
+  maxtok: els.maxtok, temp: els.temp, think: els.think, model: els.model };
 function saveOpts() {
   const o = {}; for (const [k, e] of Object.entries(optEls)) o[k] = e.type === "checkbox" ? e.checked : e.value;
   try { localStorage.setItem(OPT_KEY, JSON.stringify(o)); } catch {}
@@ -1735,7 +1755,10 @@ loadOpts();
 convLoad();
 { let last = null; try { last = localStorage.getItem("gemma4-current"); } catch {} openConv(convs.some((c) => c.id === last) ? last : null); }
 refresh();
-detect().then(async () => { checkPreviousCrash(); await refreshSys(); updateChoices(); refresh(); });
+detect().then(async () => {
+  let saved = null; try { saved = JSON.parse(localStorage.getItem(OPT_KEY))?.model; } catch {}
+  if (!saved && (caps.os === "iOS" || caps.os === "iPadOS")) els.model.value = "Q06";
+  checkPreviousCrash(); await refreshSys(); updateChoices(); refresh(); });
 </script>
 </body>
 </html>
