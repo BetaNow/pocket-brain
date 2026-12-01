@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LiteRT-LM repro</title>
+<style>
+  :root { --bg: #fff; --text: #111; --muted: #666; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #111; --text: #eee; --muted: #999; } }
+  body { margin: 0; padding: 12px; background: var(--bg); color: var(--text); font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; }
+  #log { white-space: pre-wrap; word-break: break-word; }
+  .muted { color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="muted">Banc de test LiteRT-LM — paramètres dans l'URL : model, backend, ctx, out, prompt, vision, run=1</div>
+<div id="log"></div>
+<script type="module">
+// ---------------------------------------------------------------------------
+// Repro minimal de LiteRT-LM web, instrumenté. Chaque ligne de journal est envoyée
+// à /log (serve.py l'écrit sur disque) pour survivre à un plantage de l'onglet.
+// ---------------------------------------------------------------------------
+const q = new URLSearchParams(location.search);
+const P = {
+  v: q.get("v") || "0.20.0",
+  model: q.get("model") || "hf://litert-community/gemma-4-E2B-it-litert-lm",
+  backend: q.get("backend") || "GPU_ARTISAN",
+  ctx: +q.get("ctx") || 1024,
+  out: +q.get("out") || 32,
+  prompt: q.get("prompt") || "Bonjour, qui es-tu ? Réponds en une phrase.",
+  vision: q.get("vision") || "",
+  adv: q.get("adv") ? JSON.parse(q.get("adv")) : null,   // ex. {"convert_weights_on_gpu":false}
+  act: q.get("act") || "",                               // FLOAT32 | FLOAT16 | INT16 | INT8
+  mtp: q.get("mtp") || "",                               // OFF | ON | ADAPTIVE (décodage spéculatif)
+  run: q.get("run") === "1",
+  id: q.get("id") || Math.random().toString(36).slice(2, 8),
+};
+const T0 = performance.now();
+const el = document.getElementById("log");
+function log(ev, data = {}) {
+  const rec = { id: P.id, t: +((performance.now() - T0) / 1000).toFixed(2), ev, ...data };
+  const line = JSON.stringify(rec);
+  console.log("[repro]", line);
+  el.textContent += line + "\n";
+  try { fetch("/log", { method: "POST", body: line, keepalive: true }); } catch {}
+}
+addEventListener("error", (e) => log("window.error", { msg: String(e.message), src: e.filename, line: e.lineno }));
+addEventListener("unhandledrejection", (e) => log("unhandledrejection", { reason: String(e.reason?.stack || e.reason).slice(0, 800) }));
+
+// --- Contournement du bug Adreno 6xx (option fix=1) ---
+// « textureStore(t, c, vec4<f32>(<vec4<f16>>)) » fait échouer la compilation (VK_ERROR_UNKNOWN).
+// Passer par une variable vec4<f32> intermédiaire suffit.
+function splitTopLevel(s) {
+  const parts = []; let depth = 0, cur = "";
+  for (const ch of s) {
+    if (ch === "(" || ch === "<" && /vec\d$|array$|ptr$|texture_[a-z_0-9]*$/.test(cur)) depth++;
+    if (ch === ")" || ch === ">" && depth > 0 && /[a-z0-9_]$/.test(cur)) depth--;
+    if (ch === "," && depth === 0) { parts.push(cur); cur = ""; } else cur += ch;
+  }
+  parts.push(cur); return parts;
+}
+function fixWGSL(code) {
+  if (!/enable\s+f16/.test(code) || !code.includes("textureStore")) return code;
+  let out = "", i = 0, n = 0;
+  for (;;) {
+    const j = code.indexOf("textureStore(", i);
+    if (j < 0) { out += code.slice(i); break; }
+    let k = j + 13, depth = 1;
+    while (k < code.length && depth) { if (code[k] === "(") depth++; else if (code[k] === ")") depth--; k++; }
+    const args = code.slice(j + 13, k - 1);
+    const semi = code.indexOf(";", k);
+    const parts = splitTopLevel(args);
+    const last = parts.at(-1).trim();
+    if (semi === k && parts.length >= 3 && last.startsWith("vec4<f32>")) {
+      out += code.slice(i, j) + `{ var _ts${n} : vec4<f32> = ${last}; textureStore(${parts.slice(0, -1).join(",")}, _ts${n}); }`;
+      n++; i = semi + 1;
+    } else { out += code.slice(i, k); i = k; }
+  }
+  return out;
+}
+const FIX = q.get("fix") === "1";
+
+// --- Instrumentation WebGPU : buffers alloués par LiteRT, erreurs, perte du device ---
+const gpu = { live: 0, peak: 0, nBuf: 0, write: 0, devices: 0 };
+const sizes = new WeakMap();
+const MB = (b) => +(b / 1048576).toFixed(1);
+let nextMark = 256 << 20;
+if (navigator.gpu) {
+  const origReq = GPUAdapter.prototype.requestDevice;
+  GPUAdapter.prototype.requestDevice = async function (desc = {}) {
+    log("requestDevice", { features: desc.requiredFeatures ? [...desc.requiredFeatures] : [], limits: desc.requiredLimits || {} });
+    const dev = await origReq.call(this, desc);
+    gpu.devices++;
+    dev.lost.then((i) => log("device.lost", { reason: i.reason, message: i.message }));
+    dev.addEventListener("uncapturederror", (e) => log("gpu.uncapturederror", { type: e.error?.constructor?.name, message: String(e.error?.message).slice(0, 500) }));
+    const cb = dev.createBuffer.bind(dev);
+    dev.createBuffer = (d) => {
+      const b = cb(d);
+      sizes.set(b, d.size); gpu.live += d.size; gpu.nBuf++; gpu.peak = Math.max(gpu.peak, gpu.live);
+      if (d.size >= 64 << 20) log("bigBuffer", { MB: MB(d.size), usage: d.usage, liveMB: MB(gpu.live) });
+      while (gpu.live >= nextMark) { log("gpuMemMark", { liveMB: MB(gpu.live), buffers: gpu.nBuf }); nextMark += 256 << 20; }
+      const destroy = b.destroy.bind(b);
+      b.destroy = () => { if (sizes.has(b)) { gpu.live -= sizes.get(b); sizes.delete(b); } return destroy(); };
+      return b;
+    };
+    // Pipelines : on garde le WGSL de chaque module et on isole les créations qui échouent.
+    const code = new WeakMap(); let nPipe = 0, nFail = 0;
+    const csm = dev.createShaderModule.bind(dev);
+    let nFixed = 0;
+    dev.createShaderModule = (d) => {
+      if (FIX) { const c = fixWGSL(d.code); if (c !== d.code) { nFixed++; d = { ...d, code: c }; } }
+      const m = csm(d); code.set(m, d.code); return m;
+    };
+    const reportFail = (kind, desc, err) => {
+      nFail++;
+      const wgsl = code.get(desc.compute?.module) || "";
+      log("pipeline.fail", { kind, n: nPipe, entry: desc.compute?.entryPoint, constants: desc.compute?.constants, wgslLen: wgsl.length, error: String(err?.message || err).slice(0, 400) });
+      if (nFail <= 3) log("pipeline.fail.wgsl", { n: nPipe, wgsl: wgsl.slice(0, 200000) });
+    };
+    const ccp = dev.createComputePipeline.bind(dev);
+    dev.createComputePipeline = (desc) => {
+      nPipe++;
+      dev.pushErrorScope("internal"); dev.pushErrorScope("validation");
+      const p = ccp(desc);
+      dev.popErrorScope().then((e) => e && reportFail("sync/validation", desc, e));
+      dev.popErrorScope().then((e) => e && reportFail("sync/internal", desc, e));
+      return p;
+    };
+    const ccpa = dev.createComputePipelineAsync?.bind(dev);
+    if (ccpa) dev.createComputePipelineAsync = async (desc) => { nPipe++; try { return await ccpa(desc); } catch (e) { reportFail("async", desc, e); throw e; } };
+    setInterval(() => log("pipelines", { created: nPipe, failed: nFail, shadersFixed: nFixed }), 5000);
+    const wb = dev.queue.writeBuffer.bind(dev.queue);
+    dev.queue.writeBuffer = (buf, off, data, ...rest) => { gpu.write += data.byteLength ?? 0; return wb(buf, off, data, ...rest); };
+    return dev;
+  };
+}
+
+// --- Battement de cœur : mémoire GPU suivie + mémoire JS/WASM de la page ---
+let uaMem = null;
+setInterval(async () => {
+  const hb = { gpuLiveMB: MB(gpu.live), gpuPeakMB: MB(gpu.peak), uploadedMB: MB(gpu.write), buffers: gpu.nBuf };
+  if (performance.memory) hb.jsHeapMB = MB(performance.memory.usedJSHeapSize);
+  if (uaMem) hb.pageMB = uaMem;
+  log("hb", hb);
+}, 1000);
+setInterval(async () => {
+  try { if (crossOriginIsolated && performance.measureUserAgentSpecificMemory) uaMem = MB((await performance.measureUserAgentSpecificMemory()).bytes); } catch {}
+}, 4000);
+
+async function env() {
+  const e = { ua: navigator.userAgent, deviceMemory: navigator.deviceMemory, cores: navigator.hardwareConcurrency, coi: crossOriginIsolated, params: P };
+  try { const a = await navigator.gpu?.requestAdapter(); if (a) e.adapter = { ...Object.fromEntries(["vendor", "architecture", "device", "description"].map((k) => [k, a.info?.[k]])), features: [...a.features].sort(), maxBufferMB: MB(a.limits.maxBufferSize), maxStorageMB: MB(a.limits.maxStorageBufferBindingSize), maxWorkgroupInvocations: a.limits.maxComputeInvocationsPerWorkgroup }; } catch (x) { e.adapterErr = String(x); }
+  e.jspi = typeof WebAssembly.Suspending === "function";
+  log("env", e);
+}
+
+async function modelBlob(L) {
+  const r = await L.resolveModel(P.model, { backend: L.Backend[P.backend] });
+  const src = typeof r.model === "string" ? { url: r.model } : r.model;
+  log("resolved", { url: src.url, sizeMB: src.size ? MB(src.size) : null });
+  const cache = await caches.open("gemma4-litert");
+  let hit = await cache.match(src.url);
+  if (!hit) {
+    log("download.start");
+    const resp = await fetch(src.url);
+    await cache.put(src.url, resp);
+    hit = await cache.match(src.url);
+    log("download.done");
+  }
+  return hit.blob();
+}
+
+async function run() {
+  await env();
+  const L = await import(`https://cdn.jsdelivr.net/npm/@litert-lm/core@${P.v}/+esm`);
+  log("litert.imported", { version: P.v });
+  const blob = await modelBlob(L);
+  log("blob", { MB: MB(blob.size) });
+  const settings = { model: blob, backend: L.Backend[P.backend], benchmarkEnabled: true, mainExecutorSettings: { maxNumTokens: P.ctx } };
+  if (P.vision) { settings.visionBackend = L.Backend[P.vision]; settings.mainExecutorSettings.maxNumImages = 1; }
+  if (P.adv) settings.mainExecutorSettings.advancedSettings = P.adv;
+  if (P.act) settings.activationDataType = L.ActivationDataType[P.act];
+  if (P.mtp) settings.speculativeDecodingConfig = { mode: L.SpeculativeDecodingMode[P.mtp] };
+  log("engine.create.start", { backend: P.backend, ctx: P.ctx, vision: P.vision || null });
+  const t = performance.now();
+  const engine = await L.Engine.create(settings);
+  log("engine.create.done", { s: +((performance.now() - t) / 1000).toFixed(1), gpuLiveMB: MB(gpu.live) });
+  try { const st = engine.settings; log("engine.settings", { activation: st.activationDataType, adv: st.mainExecutorSettings?.advancedSettings, spec: st.speculativeDecodingConfig }); } catch (x) { log("engine.settings.err", { e: String(x) }); }
+  const conv = await engine.createConversation({ preface: { extra_context: { enable_thinking: false } },
+    sessionConfig: { maxOutputTokens: P.out, samplerParams: { type: L.SamplerType.GREEDY } } });
+  log("conversation.created", { gpuLiveMB: MB(gpu.live) });
+  const rd = conv.sendMessageStreaming(P.prompt).getReader();
+  let n = 0, text = "", thought = "";
+  for (;;) {
+    const { done, value } = await rd.read();
+    if (done) break;
+    if (n++ < 5) log("chunk", { raw: JSON.stringify(value).slice(0, 300) });
+    text += (value.content || []).map((p) => p.text || "").join(""); thought += value.channels?.thought || "";
+  }
+  const bench = await conv.getBenchmarkInfo();
+  log("generate.done", { chunks: n, text: text.slice(0, 300), thought: thought.slice(0, 200), bench, gpuLiveMB: MB(gpu.live), gpuPeakMB: MB(gpu.peak) });
+  try { const h = await conv.getHistory(); log("history", { last: JSON.stringify(h.at(-1)).slice(0, 400) }); } catch (x) { log("history.err", { e: String(x) }); }
+  await engine.delete();
+  log("DONE", { gpuLiveMB: MB(gpu.live) });
+}
+
+log("page.loaded");
+if (P.run) run().catch((e) => log("FAIL", { error: String(e?.stack || e).slice(0, 1200) }));
+</script>
+</body>
+</html>

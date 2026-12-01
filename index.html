@@ -1,0 +1,1741 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#141413">
+<title>Gemma de poche</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" crossorigin href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400,0..1,0&display=block">
+<style>
+/* Material Design 3 — palette tonale (bleu), claire et sombre */
+:root {
+  --primary: #415f91; --on-primary: #ffffff; --primary-container: #d6e3ff; --on-primary-container: #001b3e;
+  --secondary-container: #dae2f9; --on-secondary-container: #131c2b; --tertiary-container: #fbd7fc; --on-tertiary-container: #29132d;
+  --surface: #f9f9ff; --surface-low: #f3f3fa; --surface-container: #ededf4; --surface-high: #e7e8ee; --surface-highest: #e2e2e9;
+  --on-surface: #191c20; --on-surface-variant: #44474e; --outline: #74777f; --outline-variant: #c4c6d0;
+  --error: #ba1a1a; --error-container: #ffdad6; --ok: #2e7d32; --warn: #a86300; --scrim: rgba(0,0,0,.32);
+  --mono: "Roboto Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --primary: #aac7ff; --on-primary: #0a305f; --primary-container: #284777; --on-primary-container: #d6e3ff;
+    --secondary-container: #3e4759; --on-secondary-container: #dae2f9; --tertiary-container: #573e5c; --on-tertiary-container: #fbd7fc;
+    --surface: #111318; --surface-low: #191c20; --surface-container: #1d2024; --surface-high: #282a2f; --surface-highest: #33353a;
+    --on-surface: #e2e2e9; --on-surface-variant: #c4c6d0; --outline: #8e9099; --outline-variant: #44474e;
+    --error: #ffb4ab; --error-container: #93000a; --ok: #81c995; --warn: #f0b75e; --scrim: rgba(0,0,0,.5);
+  }
+}
+:root[data-theme="dark"] {
+  --primary: #aac7ff; --on-primary: #0a305f; --primary-container: #284777; --on-primary-container: #d6e3ff;
+  --secondary-container: #3e4759; --on-secondary-container: #dae2f9; --tertiary-container: #573e5c; --on-tertiary-container: #fbd7fc;
+  --surface: #111318; --surface-low: #191c20; --surface-container: #1d2024; --surface-high: #282a2f; --surface-highest: #33353a;
+  --on-surface: #e2e2e9; --on-surface-variant: #c4c6d0; --outline: #8e9099; --outline-variant: #44474e;
+  --error: #ffb4ab; --error-container: #93000a; --ok: #81c995; --warn: #f0b75e; --scrim: rgba(0,0,0,.5);
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--surface); color: var(--on-surface); font: 16px/1.5 Roboto, "Google Sans", system-ui, -apple-system, "Segoe UI", sans-serif; display: flex; flex-direction: column; height: 100dvh; -webkit-text-size-adjust: 100%; overflow: hidden; }
+.ms { font-family: "Material Symbols Rounded"; font-weight: normal; font-style: normal; font-size: 24px; line-height: 1; letter-spacing: normal; text-transform: none; display: inline-block; white-space: nowrap; direction: ltr; -webkit-font-smoothing: antialiased; font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24; user-select: none; }
+.ms.fill { font-variation-settings: "FILL" 1, "wght" 400, "GRAD" 0, "opsz" 24; }
+.ms.sm { font-size: 18px; font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 20; }
+
+/* Boutons M3 */
+button { font: inherit; font-size: 14px; font-weight: 500; letter-spacing: .01em; border: none; border-radius: 20px; padding: 10px 20px; cursor: pointer; color: var(--primary); background: transparent; position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: background-color .15s, box-shadow .15s; }
+button:hover { background: color-mix(in srgb, var(--primary) 8%, transparent); }
+button:active { background: color-mix(in srgb, var(--primary) 14%, transparent); }
+button.primary { background: var(--primary); color: var(--on-primary); }
+button.primary:hover { background: color-mix(in srgb, var(--primary) 92%, var(--on-primary)); box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+button.tonal { background: var(--secondary-container); color: var(--on-secondary-container); }
+button.outlined { border: 1px solid var(--outline); }
+button.icon { width: 48px; height: 48px; padding: 0; border-radius: 50%; color: var(--on-surface-variant); flex: none; }
+button.icon:hover { background: color-mix(in srgb, var(--on-surface) 8%, transparent); }
+button:disabled { opacity: .38; cursor: not-allowed; box-shadow: none; }
+
+/* Champs M3 (style « outlined ») */
+select, input[type=number], textarea { font: inherit; font-size: 16px; color: var(--on-surface); background: transparent; border: 1px solid var(--outline); border-radius: 4px; padding: 10px 12px; width: 100%; outline: none; }
+select:focus, input[type=number]:focus, textarea:focus { border: 2px solid var(--primary); padding: 9px 11px; }
+select { appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--on-surface-variant) 50%), linear-gradient(135deg, var(--on-surface-variant) 50%, transparent 50%); background-position: calc(100% - 18px) 55%, calc(100% - 13px) 55%; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 32px; }
+select option { background: var(--surface-container); color: var(--on-surface); }
+label.chk { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 15px; padding: 4px 0; cursor: pointer; }
+/* Interrupteur M3 */
+label.chk input { appearance: none; width: 52px; height: 32px; border-radius: 16px; background: var(--surface-highest); border: 2px solid var(--outline); position: relative; flex: none; cursor: pointer; transition: background .2s, border-color .2s; margin: 0; }
+label.chk input::after { content: ""; position: absolute; top: 6px; left: 6px; width: 16px; height: 16px; border-radius: 50%; background: var(--outline); transition: all .2s; }
+label.chk input:checked { background: var(--primary); border-color: var(--primary); }
+label.chk input:checked::after { left: 22px; top: 2px; width: 24px; height: 24px; background: var(--on-primary); }
+
+/* Barre d'application */
+#topbar { display: flex; align-items: center; gap: 4px; padding: 4px 4px; padding-top: max(4px, env(safe-area-inset-top)); background: var(--surface); }
+#titlebox { flex: 1; min-width: 0; padding: 0 4px; cursor: pointer; }
+#convtitle { font-size: 18px; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#status { font-size: 12px; color: var(--on-surface-variant); display: flex; align-items: center; gap: 6px; min-width: 0; margin-top: 1px; }
+#status .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--outline); flex: none; }
+#status.ready .dot { background: var(--ok); } #status.error .dot { background: var(--error); } #status.error { color: var(--error); }
+#stext { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#bar { height: 4px; background: var(--secondary-container); overflow: hidden; display: none; }
+#bar > div { height: 100%; width: 0; background: var(--primary); transition: width .2s; border-radius: 2px; }
+#bar.busy > div { width: 35% !important; transition: none; animation: indet 1.3s cubic-bezier(.4,0,.2,1) infinite; }
+@keyframes indet { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+@media (prefers-reduced-motion: reduce) { #bar.busy > div { animation-duration: 3s; } }
+#chips { display: none; gap: 6px; min-width: 0; overflow: hidden; }
+#status.ready #chips { display: flex; } #status.ready #stext { display: none; }
+.chip { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px 0 6px; border-radius: 8px; background: var(--secondary-container); color: var(--on-secondary-container); font-size: 12px; font-weight: 500; white-space: nowrap; }
+.chip .ms { font-size: 16px; }
+.chip.warnchip { background: var(--error-container); color: var(--on-surface); }
+
+/* Conversation */
+main { flex: 1; overflow-y: auto; padding: 8px 16px 16px; }
+.wrap { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+.msg { word-wrap: break-word; max-width: 86%; }
+.msg.user { background: var(--primary-container); color: var(--on-primary-container); align-self: flex-end; padding: 10px 16px; border-radius: 20px 20px 4px 20px; white-space: pre-wrap; }
+.msg.user img { max-width: 100%; width: 240px; max-height: 240px; object-fit: cover; border-radius: 14px; display: block; margin: 2px -8px 8px; }
+.msg.bot { align-self: flex-start; max-width: 100%; display: grid; grid-template-columns: 32px 1fr; gap: 0 10px; }
+.msg.bot::before { content: "auto_awesome"; font-family: "Material Symbols Rounded"; font-size: 18px; width: 32px; height: 32px; border-radius: 50%; background: var(--tertiary-container); color: var(--on-tertiary-container); display: grid; place-items: center; grid-row: 1 / span 3; font-variation-settings: "FILL" 1; }
+.msg.bot > * { grid-column: 2; min-width: 0; }
+.msg .meta { font-size: 12px; color: var(--on-surface-variant); margin-top: 4px; display: flex; gap: 10px; align-items: center; }
+.msg .meta .ms { font-size: 16px; vertical-align: -3px; }
+.msg.sys { align-self: center; font-size: 12px; color: var(--on-surface-variant); background: var(--surface-container); padding: 6px 14px; border-radius: 16px; display: flex; gap: 6px; align-items: center; }
+details.think { background: var(--surface-container); border-radius: 12px; padding: 8px 12px; margin-bottom: 8px; font-size: 14px; color: var(--on-surface-variant); white-space: pre-wrap; }
+details.think summary { cursor: pointer; font-weight: 500; white-space: normal; }
+.warn { background: var(--error-container); color: var(--on-surface); padding: 12px 16px; font-size: 14px; border-radius: 12px; }
+/* Markdown */
+.body { font-size: 16px; }
+.body p { margin: 0 0 10px; } .body p:last-child { margin-bottom: 0; }
+.body h1, .body h2, .body h3, .body h4 { margin: 14px 0 6px; line-height: 1.3; font-weight: 500; }
+.body h1 { font-size: 22px; } .body h2 { font-size: 19px; } .body h3, .body h4 { font-size: 17px; }
+.body ul, .body ol { margin: 4px 0 10px; padding-left: 22px; } .body li { margin: 3px 0; }
+.body code { font-family: var(--mono); font-size: 13.5px; background: var(--surface-high); padding: 1px 5px; border-radius: 6px; }
+.body pre { background: var(--surface-container); border-radius: 12px; padding: 12px 14px; overflow-x: auto; margin: 8px 0; }
+.body pre code { background: none; padding: 0; font-size: 13px; }
+.body hr { border: none; border-top: 1px solid var(--outline-variant); margin: 12px 0; }
+.body blockquote { margin: 6px 0; padding-left: 12px; border-left: 3px solid var(--outline-variant); color: var(--on-surface-variant); }
+.body table { border-collapse: collapse; font-size: 14px; margin: 8px 0; } .body td, .body th { border: 1px solid var(--outline-variant); padding: 4px 8px; }
+.cursor::after { content: "▍"; animation: blink 1s steps(2) infinite; color: var(--primary); }
+@keyframes blink { 50% { opacity: 0; } }
+
+/* État vide */
+#empty { margin: 12vh auto 0; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 0 16px; }
+#empty .logo { width: 72px; height: 72px; border-radius: 24px; background: var(--tertiary-container); color: var(--on-tertiary-container); display: grid; place-items: center; }
+#empty .logo .ms { font-size: 40px; font-variation-settings: "FILL" 1; }
+#empty h2 { margin: 4px 0 0; font-size: 24px; font-weight: 400; }
+#empty p { margin: 0; color: var(--on-surface-variant); font-size: 14px; max-width: 320px; }
+#start { margin-top: 8px; padding: 14px 28px; border-radius: 16px; font-size: 16px; }
+.suggest { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 8px; }
+.suggest button { border: 1px solid var(--outline-variant); color: var(--on-surface); border-radius: 8px; padding: 6px 12px; font-size: 13px; }
+
+/* Zone de saisie */
+footer { background: var(--surface); padding: 4px 12px; padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+.inner { max-width: 760px; margin: 0 auto; }
+#ctxmeter { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--on-surface-variant); padding: 0 10px 6px; }
+#ctxmeter[hidden] { display: none; }
+.ctxbar { position: relative; flex: 1; height: 4px; background: var(--surface-highest); border-radius: 2px; overflow: hidden; }
+.ctxfill { height: 100%; width: 0; background: var(--primary); transition: width .3s, background .3s; border-radius: 2px; }
+.ctxfill.mid { background: var(--warn); } .ctxfill.high { background: var(--error); }
+.ctxthr { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--on-surface-variant); opacity: .5; }
+#compress { padding: 2px 8px; font-size: 12px; border-radius: 8px; height: 24px; }
+#compress .ms { font-size: 16px; }
+.composer { display: flex; gap: 6px; align-items: flex-end; background: var(--surface-high); border-radius: 28px; padding: 4px; }
+#imgchip { display: none; align-items: center; gap: 10px; padding: 6px 8px 8px; }
+#imgchip img { height: 64px; width: 64px; object-fit: cover; border-radius: 12px; }
+#imgchip span { font-size: 13px; color: var(--on-surface-variant); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#input { flex: 1; border: none; background: transparent; padding: 12px 4px; min-height: 48px; max-height: 180px; resize: none; border-radius: 0; }
+#input:focus { border: none; padding: 12px 4px; }
+#imgbtn { color: var(--on-surface-variant); }
+#send { width: 48px; height: 48px; padding: 0; border-radius: 50%; flex: none; background: var(--primary); color: var(--on-primary); }
+#send:disabled { background: var(--surface-highest); color: var(--on-surface-variant); opacity: 1; }
+body.drag main { outline: 3px dashed var(--primary); outline-offset: -10px; border-radius: 16px; }
+
+/* Tiroirs M3 (navigation drawer / bottom-sheet-like) */
+.scrim { position: fixed; inset: 0; background: var(--scrim); z-index: 10; }
+.scrim[hidden] { display: none; }
+.sheet { position: fixed; top: 0; bottom: 0; width: min(360px, 88vw); background: var(--surface-low); z-index: 11; display: flex; flex-direction: column; transition: transform .28s cubic-bezier(.2,0,0,1); }
+#drawer { left: 0; transform: translateX(-105%); border-radius: 0 16px 16px 0; } #drawer.open { transform: none; }
+#settings { right: 0; transform: translateX(105%); width: min(420px, 94vw); border-radius: 16px 0 0 16px; } #settings.open { transform: none; }
+.sheethead { display: flex; align-items: center; gap: 4px; padding: 8px 8px 4px 24px; padding-top: max(12px, env(safe-area-inset-top)); font-size: 22px; }
+.sheethead span:first-child { flex: 1; }
+.sheetbody { flex: 1; overflow-y: auto; padding: 8px 16px calc(16px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; }
+#newconv { justify-content: flex-start; padding: 16px 20px; border-radius: 16px; margin-bottom: 8px; }
+#convlist { display: flex; flex-direction: column; gap: 2px; }
+.conv { display: flex; align-items: center; gap: 12px; border-radius: 28px; padding: 10px 8px 10px 16px; cursor: pointer; min-height: 56px; }
+.conv:hover { background: color-mix(in srgb, var(--on-surface) 8%, transparent); }
+.conv.cur { background: var(--secondary-container); color: var(--on-secondary-container); }
+.conv > .ms { color: var(--on-surface-variant); }
+.conv .t { flex: 1; min-width: 0; } .conv .t div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; font-weight: 500; }
+.conv .t small { color: var(--on-surface-variant); font-size: 12px; }
+.conv button { width: 40px; height: 40px; }
+.card { background: var(--surface-container); border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+.card h3 { margin: 0; font-size: 14px; font-weight: 500; color: var(--primary); display: flex; align-items: center; gap: 8px; }
+.card h3 .ms { font-size: 20px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ctl { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--on-surface-variant); }
+#o-sys { min-height: 64px; resize: vertical; }
+.info { font-size: 12.5px; color: var(--on-surface-variant); line-height: 1.5; }
+#mem.warn-mem, #store.warn-mem { color: var(--error); }
+#cachepanel { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+#cachepanel[hidden] { display: none; }
+#cachepanel .row { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding: 4px 0; }
+#cachepanel button { padding: 6px 12px; }
+.tips div { background: var(--surface-high); border-radius: 12px; padding: 10px 12px; font-size: 12.5px; color: var(--on-surface-variant); }
+.hint { font-size: 12px; color: var(--on-surface-variant); }
+#load { width: 100%; }
+.chiprow { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.hwc { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--surface-high); }
+.hwc .ms { font-size: 28px; color: var(--primary); }
+.hwc b { font-size: 13px; font-weight: 500; display: block; }
+.hwc small { color: var(--on-surface-variant); font-size: 11px; display: block; }
+.hwc.off { opacity: .45; } .hwc.off .ms { color: var(--on-surface-variant); }
+.hwc.on { background: var(--secondary-container); color: var(--on-secondary-container); outline: 2px solid var(--primary); }
+.stat { display: flex; gap: 8px; flex-wrap: wrap; }
+@media (pointer: coarse) { textarea, select, input { font-size: 16px !important; } }
+</style>
+</head>
+<body>
+<div id="topbar">
+  <button class="icon" id="menu-btn" title="Conversations" aria-label="Conversations"><span class="ms">menu</span></button>
+  <div id="titlebox" title="Réglages">
+    <div id="convtitle">Nouvelle conversation</div>
+    <div id="status"><span class="dot"></span><span id="stext">Non chargé</span><span id="chips"></span></div>
+  </div>
+  <button class="icon" id="newconv-top" title="Nouvelle conversation" aria-label="Nouvelle conversation"><span class="ms">edit_square</span></button>
+  <button class="icon" id="settings-btn" title="Réglages" aria-label="Réglages"><span class="ms">tune</span></button>
+</div>
+<div id="bar"><div></div></div>
+
+<main id="main"><div class="wrap" id="chat"></div></main>
+
+<footer><div class="inner">
+  <div id="ctxmeter" hidden><div class="ctxbar"><div class="ctxfill"></div><div class="ctxthr"></div></div><span id="ctxtext"></span><button id="compress" title="Résumer les anciens échanges pour libérer du contexte"><span class="ms">compress</span>Compresser</button></div>
+  <div id="imgchip"><img alt=""><span></span><button class="icon" id="imgdel" title="Retirer l'image" aria-label="Retirer l'image"><span class="ms">close</span></button></div>
+  <div class="composer">
+    <button class="icon" id="imgbtn" title="Photo ou image" aria-label="Joindre une photo ou une image"><span class="ms">add_photo_alternate</span></button>
+    <input id="imgfile" type="file" accept="image/*" hidden>
+    <textarea id="input" rows="1" placeholder="Message" disabled></textarea>
+    <button id="send" class="primary" disabled aria-label="Envoyer"><span class="ms">arrow_upward</span></button>
+  </div>
+</div></footer>
+
+<div class="scrim" id="scrim" hidden></div>
+<aside class="sheet" id="drawer" aria-label="Conversations">
+  <div class="sheethead"><span>Conversations</span><button class="icon" data-close title="Fermer"><span class="ms">close</span></button></div>
+  <div class="sheetbody">
+    <button id="newconv" class="tonal"><span class="ms">edit_square</span>Nouvelle conversation</button>
+    <div id="convlist"></div>
+  </div>
+</aside>
+<aside class="sheet" id="settings" aria-label="Réglages">
+  <div class="sheethead"><span>Réglages</span><button class="icon" data-close title="Fermer"><span class="ms">close</span></button></div>
+  <div class="sheetbody">
+    <div class="card">
+      <h3><span class="ms">neurology</span>Modèle</h3>
+      <div class="ctl">Modèle
+        <select id="model">
+          <option value="E2B">Gemma 4 E2B (2,3 Go)</option>
+          <option value="E4B">Gemma 4 E4B (3,3 Go)</option>
+          <option value="Q06">Qwen3 0.6B (0,34 Go, léger)</option>
+        </select>
+      </div>
+      <div class="grid2">
+        <div class="ctl">Matériel
+          <select id="hw">
+            <option value="auto">Auto (le plus rapide)</option>
+            <option value="dgpu">GPU</option><option value="igpu">iGPU</option><option value="cpu">CPU</option><option value="npu">NPU</option>
+          </select>
+        </div>
+        <div class="ctl">Moteur
+          <select id="engine">
+            <option value="auto">Auto (le plus rapide)</option>
+            <option value="litert">LiteRT-LM (Google)</option>
+            <option value="tjs">transformers.js (ONNX)</option>
+          </select>
+        </div>
+      </div>
+      <div class="ctl">Précision (transformers.js)
+        <select id="dtype">
+          <option value="auto">Auto</option><option value="fp16">fp16 (NPU)</option>
+          <option value="q4f16">q4f16 (GPU, fp16)</option><option value="q4">q4 (CPU / GPU sans fp16)</option>
+        </select>
+      </div>
+      <button id="load" class="primary"><span class="ms">play_arrow</span>Charger le modèle</button>
+      <div class="info" id="mem"></div>
+    </div>
+    <div class="card">
+      <h3><span class="ms">chat</span>Réponses</h3>
+      <div class="grid2">
+        <div class="ctl">Tokens max <input id="maxtok" type="number" min="16" max="8192" value="1024"></div>
+        <div class="ctl">Température <input id="temp" type="number" min="0" max="2" step="0.1" value="1.0"></div>
+      </div>
+      <label class="chk">Réflexion avant de répondre <input id="think" type="checkbox"></label>
+      <div id="opts" style="display:flex;flex-direction:column;gap:12px">
+        <div class="ctl">Prompt système <textarea id="o-sys" rows="2" placeholder="Ex. : Tu es un assistant concis."></textarea></div>
+        <div class="grid2">
+          <div class="ctl">Top-k <input id="o-topk" type="number" min="1" max="256" value="64"></div>
+          <div class="ctl">Top-p <input id="o-topp" type="number" min="0.05" max="1" step="0.05" value="0.95"></div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <h3><span class="ms">data_usage</span>Contexte</h3>
+      <div class="grid2">
+        <div class="ctl">Taille (tokens)
+          <select id="o-ctx">
+            <option value="0">Auto</option><option value="1024">1 024</option><option value="2048">2 048</option><option value="4096">4 096</option>
+            <option value="8192">8 192</option><option value="16384">16 384</option><option value="32768">32 768</option>
+          </select>
+        </div>
+        <div class="ctl">Compression à (%) <input id="o-thr" type="number" min="40" max="95" step="5" value="80"></div>
+      </div>
+      <label class="chk">Compression automatique <input id="o-comp" type="checkbox" checked></label>
+      <div class="hint" id="o-hint"></div>
+    </div>
+    <div class="card">
+      <h3><span class="ms">devices</span>Appareil</h3>
+      <div id="hwchips" class="chiprow"></div>
+      <div class="info" id="caps"></div>
+      <div class="info" id="store"><span id="storetext"></span></div>
+      <button id="cache-btn" class="outlined"><span class="ms">download_for_offline</span>Modèles téléchargés</button>
+      <div id="cachepanel" hidden></div>
+      <div class="tips" id="tips"></div>
+    </div>
+  </div>
+</aside>
+
+<script>
+// Hébergement statique sans en-têtes (GitHub Pages) : un service worker ajoute COOP/COEP,
+// puis la page se recharge une fois pour en profiter (multithread CPU). Inutile avec serve.py.
+if (!crossOriginIsolated && isSecureContext && "serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js").then(() => navigator.serviceWorker.ready).then(() => {
+    let done = false; try { done = sessionStorage.getItem("coi-reload") === "1"; sessionStorage.setItem("coi-reload", "1"); } catch {}
+    if (!done && !crossOriginIsolated) location.reload();
+  }).catch(() => {});
+}
+</script>
+<script type="text/js-worker" id="worker-src">
+// Deux moteurs, chargés à la demande (dernières versions stables au 2026-12-01) :
+//  - LiteRT-LM (Google) : WebGPU, le plus rapide sur GPU.
+//  - transformers.js (ONNX Runtime Web) : WebGPU, CPU (WASM) et NPU (WebNN).
+const TJS_URL = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js";
+const LITERT_URL = "https://cdn.jsdelivr.net/npm/@litert-lm/core@0.20.0/+esm";
+let AutoProcessor, Gemma4ForConditionalGeneration, TextStreamer, InterruptableStoppingCriteria, RawImage, Tensor, AutoConfig, env;
+async function importTjs() {
+  if (env) return;
+  ({ AutoProcessor, Gemma4ForConditionalGeneration, TextStreamer, InterruptableStoppingCriteria, RawImage, Tensor, AutoConfig, env } = await import(TJS_URL));
+  env.allowLocalModels = false;
+  env.useBrowserCache = true;
+  env.fetch = parallelFetch;
+  env.backends.onnx.wasm.numThreads = self.crossOriginIsolated ? Math.max(1, (navigator.hardwareConcurrency || 4) - 1) : 1;
+  stopper = new InterruptableStoppingCriteria();
+}
+
+let engine = null; // "litert" | "tjs"
+let processor = null, model = null, stopper = null;
+const post = (m) => self.postMessage(m);
+const CACHE_KEY = "transformers-cache";
+
+// ---------------------------------------------------------------------------
+// Téléchargement parallèle : plusieurs requêtes HTTP Range simultanées, remises dans l'ordre
+// sous forme de flux. La mémoire reste bornée (CONNS × CHUNK) même pour un fichier de plusieurs Go.
+// ---------------------------------------------------------------------------
+const CONNS = 6, CHUNK = 16 << 20, PARALLEL_MIN = 64 << 20;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Taille et URL finale (après redirection vers le CDN) ; null si le serveur ne gère pas Range.
+async function probe(url) {
+  try {
+    const r = await fetch(url, { headers: { Range: "bytes=0-0" } });
+    const cr = r.headers.get("content-range");
+    r.body?.cancel().catch(() => {});
+    if (r.status !== 206 || !cr) return null;
+    return { total: +cr.split("/")[1], url: r.url || url };
+  } catch { return null; }
+}
+
+async function fetchRange(url, a, b, onBytes) {
+  for (let attempt = 0; ; attempt++) {
+    let got = 0;
+    try {
+      const r = await fetch(url, { headers: { Range: `bytes=${a}-${b}` } });
+      if (r.status !== 206) throw new Error("HTTP " + r.status);
+      const buf = new Uint8Array(b - a + 1), rd = r.body.getReader();
+      for (;;) {
+        const { done, value } = await rd.read();
+        if (done) break;
+        buf.set(value, got); got += value.length; onBytes(value.length);
+      }
+      if (got !== buf.length) throw new Error("morceau incomplet");
+      return buf;
+    } catch (e) {
+      onBytes(-got); // on retire ce qui avait été compté
+      if (attempt >= 5) throw e;
+      await sleep(800 * (attempt + 1));
+    }
+  }
+}
+
+// Renvoie { stream, total } ou null (serveur sans Range, ou petit fichier : téléchargement simple).
+async function parallelStream(url, onProgress) {
+  const p = await probe(url);
+  if (!p || p.total < PARALLEL_MIN) return null;
+  const { total } = p, n = Math.ceil(total / CHUNK), pending = new Map();
+  let next = 0, i = 0, loaded = 0;
+  const onBytes = (k) => { loaded += k; onProgress(loaded, total); };
+  const launch = () => {
+    while (next < n && pending.size < CONNS) {
+      const a = next * CHUNK, b = Math.min(total, a + CHUNK) - 1;
+      const pr = fetchRange(p.url, a, b, onBytes); pr.catch(() => {});
+      pending.set(next++, pr);
+    }
+  };
+  const stream = new ReadableStream({
+    async pull(ctl) {
+      if (i >= n) return ctl.close();
+      launch();
+      try { const buf = await pending.get(i); pending.delete(i++); launch(); ctl.enqueue(buf); }
+      catch (e) { ctl.error(e); }
+    },
+  }, { highWaterMark: 0 });
+  return { stream, total };
+}
+
+// fetch() de remplacement pour transformers.js : gros fichiers en parallèle, le reste normalement.
+async function parallelFetch(url, opts = {}) {
+  const u = typeof url === "string" ? url : url.url;
+  if ((!opts.method || opts.method === "GET") && /\.onnx_data(_\d+)?$|\.onnx$/.test(u)) {
+    const ps = await parallelStream(u, () => {});
+    if (ps) return new Response(ps.stream, { status: 200, headers: { "content-length": String(ps.total), "content-type": "application/octet-stream" } });
+  }
+  return fetch(url, opts);
+}
+
+// ---------------------------------------------------------------------------
+// Embeddings en JS pour CPU / NPU.
+// Les embeddings quantifiés (q4) de Gemma 4 utilisent l'opérateur ONNX
+// GatherBlockQuantized, implémenté seulement sur WebGPU dans onnxruntime-web.
+// Hors WebGPU, on remplace ce petit graphe par un graphe factice (jamais
+// exécuté) et on fait nous-mêmes la recherche + déquantification 4 bits.
+// ---------------------------------------------------------------------------
+const DUMMY_ONNX = Uint8Array.from(atob("CAg6lwIKKwoJaW5wdXRfaWRzEg1pbnB1dHNfZW1iZWRzIgRDYXN0KgkKAnRvGAGgAQIKLgoJaW5wdXRfaWRzEhBwZXJfbGF5ZXJfaW5wdXRzIgRDYXN0KgkKAnRvGAGgAQISC2R1bW15X2VtYmVkWjQKCWlucHV0X2lkcxInCiUIBxIhCgwSCmJhdGNoX3NpemUKERIPc2VxdWVuY2VfbGVuZ3RoYjgKDWlucHV0c19lbWJlZHMSJwolCAESIQoMEgpiYXRjaF9zaXplChESD3NlcXVlbmNlX2xlbmd0aGI7ChBwZXJfbGF5ZXJfaW5wdXRzEicKJQgBEiEKDBIKYmF0Y2hfc2l6ZQoREg9zZXF1ZW5jZV9sZW5ndGhCBAoAEBE="), (c) => c.charCodeAt(0));
+
+function makeInterceptCache(stubbed) {
+  let real = null;
+  const urlOf = (r) => (typeof r === "string" ? r : r.url);
+  const isStub = (u) => stubbed.some((re) => re.test(u));
+  return {
+    async match(r) {
+      const u = urlOf(r);
+      if (isStub(u)) return new Response(u.endsWith(".onnx") ? DUMMY_ONNX : new Uint8Array(4));
+      real ??= await caches.open(CACHE_KEY);
+      return real.match(r);
+    },
+    async put(r, resp) {
+      if (isStub(urlOf(r))) return;
+      real ??= await caches.open(CACHE_KEY);
+      return real.put(r, resp);
+    },
+  };
+}
+
+async function fetchCached(url, onProgress) {
+  const cache = await caches.open(CACHE_KEY);
+  let resp = await cache.match(url);
+  const fromCache = !!resp;
+  if (!resp) {
+    const ps = await parallelStream(url, onProgress);
+    resp = ps ? new Response(ps.stream, { headers: { "content-length": String(ps.total) } }) : await fetch(url);
+  }
+  if (!resp.ok) throw new Error(`HTTP ${resp.status} sur ${url}`);
+  const total = +resp.headers.get("content-length") || 0;
+  const reader = resp.body.getReader();
+  let buf = total ? new Uint8Array(total) : null, parts = [], n = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (buf) buf.set(value, n); else parts.push(value);
+    n += value.length; onProgress?.(n, total || n);
+  }
+  if (!buf) { buf = new Uint8Array(n); let o = 0; for (const p of parts) { buf.set(p, o); o += p.length; } }
+  if (!fromCache) await cache.put(url, new Response(buf, { headers: { "content-length": String(n) } })).catch(() => {});
+  return buf;
+}
+
+async function loadJsEmbeddings(modelId, cfg, onProgress) {
+  const tc = cfg.text_config ?? cfg;
+  const H = tc.hidden_size, L = tc.num_hidden_layers, D = tc.hidden_size_per_layer_input;
+  const V = tc.vocab_size, VP = tc.vocab_size_per_layer_input ?? V, P = L * D, B = 32;
+  const nShards = cfg["transformers.js_config"]?.use_external_data_format?.["embed_tokens_q4.onnx"] ?? 1;
+  const base = `https://huggingface.co/${modelId}/resolve/main/onnx/embed_tokens_q4.onnx_data`;
+  const shards = [];
+  let done = 0;
+  for (let i = 0; i < nShards; i++) {
+    const before = done;
+    shards.push(await fetchCached(i ? `${base}_${i}` : base, (l, t) => onProgress(before + l, i, nShards, t)));
+    done += shards[i].length;
+  }
+  // Disposition (vérifiée sur E2B et E4B) : les tenseurs se suivent dans les shards concaténés.
+  const sizes = [V * H / 2, V * H / B * 4, V * H / B / 2, VP * P / 2, VP * P / B * 4, VP * P / B / 2];
+  const expected = sizes.reduce((a, b) => a + b, 0);
+  if (expected !== done) throw new Error(`Disposition des embeddings inattendue (${done} octets, ${expected} attendus)`);
+  const views = []; let off = 0, s = 0, sOff = 0;
+  for (let k = 0; k < sizes.length; k++) {
+    while (off - sOff >= shards[s].length) { sOff += shards[s].length; s++; }
+    const local = off - sOff, buf = shards[s];
+    if (local + sizes[k] > buf.length) throw new Error("Tenseur d'embedding à cheval sur deux shards");
+    views.push(k === 1 || k === 4 ? new Float32Array(buf.buffer, buf.byteOffset + local, sizes[k] / 4) : buf.subarray(local, local + sizes[k]));
+    off += sizes[k];
+  }
+  const [q, sc, zp, pq, psc, pzp] = views;
+  const bf16 = (x) => { const f = new Float32Array([x]), u = new Uint32Array(f.buffer); u[0] = (u[0] + 0x7fff + ((u[0] >> 16) & 1)) & 0xffff0000; return f[0]; };
+  const scaleMain = bf16(Math.sqrt(H)), scalePle = bf16(Math.sqrt(D));
+  const imgId = cfg.image_token_id ?? 258880, audId = cfg.audio_token_id ?? 258881;
+  const deq = (out, o, id, n, Q, S, Z, mul) => {
+    const qb = id * n / 2, sb = id * n / B, zb = id * n / B / 2;
+    for (let j = 0; j < n; j++) {
+      const byte = Q[qb + (j >> 1)], v = j & 1 ? byte >> 4 : byte & 15;
+      const blk = j >> 5, zbyte = Z[zb + (blk >> 1)], z = blk & 1 ? zbyte >> 4 : zbyte & 15;
+      out[o + j] = (v - z) * S[sb + blk] * mul;
+    }
+  };
+  return (input_ids) => {
+    const [b, t] = input_ids.dims, ids = input_ids.data, N = b * t;
+    const e = new Float32Array(N * H), pl = new Float32Array(N * P);
+    for (let i = 0; i < N; i++) {
+      const id = Number(ids[i]);
+      deq(e, i * H, id, H, q, sc, zp, scaleMain);
+      const pid = id < VP && id !== imgId && id !== audId ? id : 0;
+      deq(pl, i * P, pid, P, pq, psc, pzp, scalePle);
+    }
+    return { inputs_embeds: new Tensor("float32", e, [b, t, H]), per_layer_inputs: new Tensor("float32", pl, [b, t, L, D]) };
+  };
+}
+
+function patchForward(m, embed) {
+  const orig = m.forward.bind(m);
+  m.forward = async function (args) {
+    if (!args.inputs_embeds || !args.per_layer_inputs) {
+      let { inputs_embeds, per_layer_inputs } = embed(args.input_ids);
+      let attention_mask = args.attention_mask;
+      if (args.input_ids.dims[1] !== 1 && args.pixel_values) {
+        const { image_features } = await this._encode_vision(args);
+        ({ inputs_embeds, attention_mask } = this._merge_input_ids_with_image_features({
+          image_features, inputs_embeds, input_ids: args.input_ids, attention_mask }));
+      }
+      args = { ...args, inputs_embeds, per_layer_inputs, attention_mask, pixel_values: null, input_features: null };
+    }
+    const t0 = performance.now();
+    const r = await orig(args);
+    if (self.DEBUG) post({ type: "log", text: `forward seq=${args.input_ids.dims[1]} ${(performance.now() - t0).toFixed(0)} ms` });
+    return r;
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Moteur LiteRT-LM (GPU)
+// ---------------------------------------------------------------------------
+let L = null, lEngine = null, lConv = null, lConvKey = "", lConvLen = -1, lStopped = false, lVision = false, lCtx = 0;
+const textOf = (m) => typeof m.content === "string" ? m.content : m.content.filter((c) => c.type === "text").map((c) => c.text).join("\n");
+
+// Télécharge le modèle dans le Cache API avec progression, puis le rend sous forme de Blob (adossé au disque).
+async function cachedBlob(url, size, onProgress) {
+  const cache = await caches.open("gemma4-litert");
+  let hit = await cache.match(url);
+  if (!hit) {
+    const ps = await parallelStream(url, onProgress);
+    let counted, total, n = 0;
+    if (ps) { counted = ps.stream; total = ps.total; }
+    else {
+      const resp = await fetch(url);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status} sur ${url}`);
+      total = +resp.headers.get("content-length") || size || 0;
+      counted = resp.body.pipeThrough(new TransformStream({ transform(c, ctl) { n += c.length; onProgress(n, total); ctl.enqueue(c); } }));
+    }
+    try {
+      await cache.put(url, new Response(counted, { headers: { "content-type": "application/octet-stream" } }));
+      hit = await cache.match(url);
+    } catch (e) {
+      // Quota ou disque plein. Sur mobile, garder le modèle en mémoire ferait planter l'onglet : on s'arrête.
+      if (self.MOBILE) throw new Error("impossible d'enregistrer le modèle dans le cache du navigateur (espace de stockage de l'appareil insuffisant ?). Libérez de l'espace ou supprimez un modèle via « Gérer le cache ».");
+      post({ type: "log", text: "Cache indisponible (" + e + "), modèle gardé en mémoire" });
+      const r2 = await fetch(url), rd = r2.body.getReader(), parts = []; n = 0;
+      for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; onProgress(n, total); }
+      return new Blob(parts);
+    }
+  } else onProgress(size || 1, size || 1);
+  // Flux plutôt que Blob : évite que LiteRT-LM ne recopie tout le fichier en mémoire (essai).
+  if (self.SRC_MODE === "stream") return hit.body;
+  return hit.blob();
+}
+
+async function loadLitert({ litert, mobile, lite, ctxOverride, ctxOpt }) {
+  post({ type: "status", text: "Chargement de LiteRT-LM…" });
+  L ??= await import(LITERT_URL);
+  // Le worker est un blob: → l'Emscripten de LiteRT ne peut pas déduire où est son .wasm. On le lui indique.
+  const wasmDir = LITERT_URL.replace("/+esm", "/wasm/");
+  self.Module = { locateFile: (f) => wasmDir + f };
+  const B = L.Backend, be = B[litert.backend];
+  const r = await L.resolveModel(litert.uri, { backend: be });
+  const src = typeof r.model === "string" ? { url: r.model } : r.model;
+  const name = src.url.split("/").pop();
+  const blob = await cachedBlob(src.url, src.size, (l, t) => post({ type: "progress", loaded: l, total: t || l, file: name }));
+  post({ type: "phase", phase: "compile", text: "Compilation des shaders" });
+  // Sur mobile, contexte et réserve d'images réduits pour tenir dans la mémoire allouée à un onglet.
+  const ctx = ctxOverride || ctxOpt || (lite ? 1024 : mobile ? 2048 : 8192), nImg = mobile ? 1 : 4;
+  lCtx = ctx;
+  const base = { model: blob, backend: be, benchmarkEnabled: true, mainExecutorSettings: { maxNumTokens: ctx } };
+  try {
+    if (!litert.vision) throw new Error("modèle sans images");
+    // Mode économe (mobiles) : pas d'encodeur d'images, il occupe plusieurs centaines de Mo en plus.
+    if (lite || (mobile && !self.FORCE_VISION)) throw new Error("mobile / mode économe : images désactivées");
+    // Encodeur vision sur CPU : l'option GPU échoue actuellement (mapAsync) avec Gemma 4.
+    lEngine = await L.Engine.create({ ...base, visionBackend: B.CPU, mainExecutorSettings: { maxNumTokens: ctx, maxNumImages: nImg } });
+    lVision = true;
+  } catch (e) {
+    post({ type: "log", text: "Vision indisponible : " + e });
+    lEngine = await L.Engine.create(base);
+    lVision = false;
+  }
+  engine = "litert";
+  post({ type: "ready", textOnly: !lVision, ctx });
+}
+
+// Conversation LiteRT (cache KV) liée à une conversation de l'interface : réutilisée tant que
+// l'identifiant, les réglages et la longueur de l'historique concordent, recréée sinon.
+async function ensureConv(past, { maxTokens, temperature, thinking, system, topK, topP, convId }) {
+  const key = JSON.stringify([convId, maxTokens, temperature, thinking, system, topK, topP]);
+  if (!lConv || lConvKey !== key || lConvLen !== past.length) {
+    await lConv?.delete?.().catch(() => {});
+    lConv = await lEngine.createConversation({
+      prefillPrefaceOnInit: true, // l'historique est chargé dans le cache KV tout de suite
+      preface: {
+        messages: [...(system ? [{ role: "system", content: system }] : []), ...past.map((m) => ({ role: m.role, content: textOf(m) }))],
+        extra_context: { enable_thinking: thinking },
+      },
+      sessionConfig: {
+        maxOutputTokens: maxTokens,
+        samplerParams: temperature > 0 ? { type: L.SamplerType.TOP_P, k: topK || 64, p: topP || 0.95, temperature } : { type: L.SamplerType.GREEDY },
+      },
+    });
+    lConvKey = key; lConvLen = past.length;
+  }
+}
+// Recharge l'historique d'une conversation dans le modèle (prefill) dès qu'on l'ouvre.
+async function prime(data) {
+  if (engine !== "litert") return post({ type: "primed", ctxUsed: null });
+  await ensureConv(data.messages, data);
+  let n = null; try { n = await lConv.getTokenCount(); } catch {}
+  post({ type: "primed", ctxUsed: n });
+}
+
+async function generateLitert(data) {
+  const { messages, image, maxTokens, temperature, thinking } = data;
+  const past = messages.slice(0, -1), cur = messages.at(-1);
+  await ensureConv(past, data);
+  const content = [];
+  if (image && lVision) content.push({ type: "image", data: image });
+  content.push({ type: "text", text: cur.content.filter((c) => c.type === "text").map((c) => c.text).join("\n") });
+  let thought = "", answer = "", nTok = 0, t0 = 0;
+  const tStart = performance.now();
+  const raw = () => (thought ? "<|channel>thought\n" + thought + (answer ? "<channel|>" : "") : "") + answer;
+  lStopped = false;
+  let dbgN = 0;
+  try {
+    // Lecture explicite du flux (Safari ne permet pas toujours « for await » sur un ReadableStream).
+    const reader = lConv.sendMessageStreaming({ role: "user", content }).getReader();
+    for (;;) {
+      const { done, value: m } = await reader.read();
+      if (done) break;
+      if (self.DEBUG && dbgN++ < 6) post({ type: "log", text: "chunk " + JSON.stringify(m).slice(0, 300) });
+      const th = m?.channels?.thought || "", tx = (m?.content || []).map((p) => p.text || "").join("");
+      if (!th && !tx) continue;
+      if (!nTok) t0 = performance.now();
+      nTok++; thought += th; answer += tx;
+      post({ type: "update", text: raw(), nTok, tps: nTok > 1 ? (nTok - 1) / ((performance.now() - t0) / 1000) : 0 });
+    }
+  } catch (e) { if (!lStopped) throw e; }
+  // Filet de sécurité (vu sur Android) : le flux peut se fermer sans rien transmettre alors que la
+  // réponse a bien été générée ; on la relit alors dans l'historique de la conversation.
+  if (!nTok && !lStopped) {
+    try {
+      const h = await lConv.getHistory(), last = h.filter((m) => m.role !== "user").at(-1);
+      if (self.DEBUG) { post({ type: "log", text: "historique " + JSON.stringify(h).slice(0, 600) }); try { post({ type: "log", text: "bench " + JSON.stringify(await lConv.getBenchmarkInfo()) }); } catch {} }
+      if (last) {
+        answer = typeof last.content === "string" ? last.content : (last.content || []).map((p) => p.text || "").join("");
+        thought = last.channels?.thought || "";
+        nTok = Math.max(1, Math.round((answer.length + thought.length) / 4)); t0 = t0 || tStart;
+        post({ type: "log", text: "réponse relue dans l'historique (flux vide)" });
+      }
+    } catch (e) { post({ type: "log", text: "historique illisible : " + e }); }
+  }
+  lConvLen = messages.length + 1;
+  // Une conversation annulée n'est plus utilisable : elle sera recréée (avec l'historique) au prochain message.
+  const conv = lConv;
+  if (lStopped) lConv = null;
+  let tps = nTok > 1 ? (nTok - 1) / ((performance.now() - t0) / 1000) : 0, promptTok = "?";
+  try { const b = await conv.getBenchmarkInfo(); if (b.lastDecodeTokensPerSecond > 0) tps = b.lastDecodeTokensPerSecond; if (b.lastPrefillTokenCount) promptTok = b.lastPrefillTokenCount; } catch {}
+  let ctxUsed = null; try { ctxUsed = await conv.getTokenCount(); } catch {}
+  if (lStopped) conv.delete?.().catch(() => {});
+  // Tokens décodés mais aucun texte : calcul GPU incorrect (observé avec LiteRT-LM web sur Adreno 6xx).
+  if (!lStopped && !answer.trim() && !thought.trim()) {
+    let decoded = 0; try { decoded = (await conv.getBenchmarkInfo()).lastDecodeTokenCount || 0; } catch {}
+    if (decoded > 0) throw new Error(`le GPU a produit ${decoded} tokens vides avec LiteRT-LM (incompatibilité de ce GPU, vue sur Adreno 6xx). Essayez le moteur transformers.js`);
+  }
+  post({ type: "complete", text: raw(), nTok, tps, ttft: (t0 - tStart) / 1000, promptTok, ctxUsed, ctx: lCtx });
+}
+
+// Compression du contexte : le modèle résume la conversation dans une session temporaire.
+const SUMMARY_PROMPT = "Résume de façon factuelle et concise la conversation ci-dessous, pour pouvoir la poursuivre sans elle : garde les informations, décisions, préférences et questions en cours. Réponds uniquement par le résumé, en français, en 150 mots maximum.\n\n";
+async function summarize({ transcript, maxTokens }) {
+  if (engine === "litert") {
+    await lConv?.delete?.().catch(() => {}); lConv = null; lConvLen = -1; // la conversation sera recréée avec le résumé
+    const c = await lEngine.createConversation({ preface: { extra_context: { enable_thinking: false } },
+      sessionConfig: { maxOutputTokens: maxTokens, samplerParams: { type: L.SamplerType.GREEDY } } });
+    const r = await c.sendMessage(SUMMARY_PROMPT + transcript);
+    await c.delete().catch(() => {});
+    return post({ type: "summary", text: textOf(r) });
+  }
+  const msgs = [{ role: "user", content: [{ type: "text", text: SUMMARY_PROMPT + transcript }] }];
+  const prompt = processor.apply_chat_template(msgs, { enable_thinking: false, add_generation_prompt: true });
+  const inputs = await processor(prompt, null, null, { add_special_tokens: false });
+  const out = await model.generate({ ...inputs, max_new_tokens: maxTokens, do_sample: false });
+  const text = processor.batch_decode(out.slice(null, [inputs.input_ids.dims.at(-1), null]), { skip_special_tokens: true })[0];
+  post({ type: "summary", text });
+}
+
+// ---------------------------------------------------------------------------
+// Moteur transformers.js (GPU WebGPU / CPU WASM / NPU WebNN)
+// ---------------------------------------------------------------------------
+let tCtx = 0;
+async function load({ modelKey, device, dtype, threads, ctxOpt, mobile }) {
+  tCtx = ctxOpt || (mobile ? 2048 : 8192);
+  await importTjs();
+  const modelId = `onnx-community/gemma-4-${modelKey}-it-ONNX`;
+  processor = null; model = null;
+  if (threads && env.backends?.onnx?.wasm) env.backends.onnx.wasm.numThreads = threads;
+  const files = new Map();
+  const report = () => {
+    let l = 0, t = 0, last = "";
+    for (const [k, f] of files) { l += f.loaded; t += f.total; if (f.loaded < f.total) last = k; }
+    post({ type: "progress", loaded: l, total: t, file: last });
+  };
+  const progress_callback = (p) => {
+    if (p.status === "progress" && p.total) { files.set(p.file, { loaded: p.loaded, total: p.total }); report(); }
+    else if (p.status === "done" && files.has(p.file)) { const f = files.get(p.file); f.loaded = f.total; }
+  };
+  post({ type: "status", text: "Téléchargement du processeur…" });
+  processor = await AutoProcessor.from_pretrained(modelId, { progress_callback });
+  const jsEmbed = device !== "webgpu";
+  let embed = null;
+  if (jsEmbed) {
+    // q4 partout sauf l'embedding, que l'on calcule en JS ; l'encodeur audio n'est pas utilisé ici.
+    const cfg = await AutoConfig.from_pretrained(modelId);
+    embed = await loadJsEmbeddings(modelId, cfg, (l, i, n, t) => {
+      files.set(`embed_tokens (JS) ${i + 1}/${n}`, { loaded: l, total: Math.max(l, t) }); report();
+    });
+  }
+  // L'audio n'est pas utilisé par cette page : graphe factice, rien à télécharger.
+  const stubs = [/\/onnx\/audio_encoder[^/]*\.onnx(_data(_\d+)?)?$/];
+  if (jsEmbed) stubs.push(/\/onnx\/embed_tokens[^/]*\.onnx(_data(_\d+)?)?$/);
+  // CPU (WASM) : mémoire limitée à 4 Go → pas d'encodeur vision, texte seul.
+  const textOnly = device === "wasm";
+  if (textOnly) stubs.push(/\/onnx\/vision_encoder[^/]*\.onnx(_data(_\d+)?)?$/);
+  env.useCustomCache = true;
+  env.customCache = makeInterceptCache(stubs);
+  post({ type: "status", text: "Chargement des poids…" });
+  // Hors WebGPU, l'encodeur vision quantifié utilise aussi GatherBlockQuantized → version non quantifiée.
+  const dt = { embed_tokens: jsEmbed ? "q4" : dtype, decoder_model_merged: dtype, audio_encoder: "q4",
+    vision_encoder: jsEmbed ? (device === "wasm" ? "fp32" : "fp16") : dtype };
+  const opts = { dtype: dt, device, progress_callback };
+  if (device.startsWith("webnn")) opts.session_options = { freeDimensionOverrides: { batch_size: 1 } };
+  if (device === "wasm") opts.session_options = { enableCpuMemArena: false };
+  model = await Gemma4ForConditionalGeneration.from_pretrained(modelId, opts);
+  if (jsEmbed) patchForward(model, embed);
+  post({ type: "phase", phase: "compile", text: "Compilation / préchauffage" });
+  const warm = processor.apply_chat_template([{ role: "user", content: [{ type: "text", text: "Hi" }] }], { add_generation_prompt: true });
+  const wi = await processor(warm, null, null, { add_special_tokens: false });
+  await model.generate({ ...wi, max_new_tokens: 1, do_sample: false });
+  engine = "tjs";
+  post({ type: "ready", textOnly, ctx: tCtx });
+}
+
+async function generate({ messages, image, maxTokens, temperature, thinking, system, topK, topP }) {
+  stopper.reset();
+  if (system) messages = [{ role: "system", content: [{ type: "text", text: system }] }, ...messages];
+  const prompt = processor.apply_chat_template(messages, { enable_thinking: thinking, add_generation_prompt: true });
+  const img = image ? await RawImage.fromBlob(image) : null;
+  const inputs = await processor(prompt, img, null, { add_special_tokens: false });
+  let text = "", nTok = 0, t0 = 0;
+  const streamer = new TextStreamer(processor.tokenizer, {
+    skip_prompt: true, skip_special_tokens: false,
+    token_callback_function: () => { if (!nTok) t0 = performance.now(); nTok++; },
+    callback_function: (chunk) => { text += chunk; post({ type: "update", text, nTok, tps: nTok > 1 ? (nTok - 1) / ((performance.now() - t0) / 1000) : 0 }); },
+  });
+  const gen = { ...inputs, max_new_tokens: maxTokens, streamer, stopping_criteria: [stopper] };
+  if (temperature > 0) Object.assign(gen, { do_sample: true, temperature, top_k: topK || 64, top_p: topP || 0.95 });
+  else gen.do_sample = false;
+  const tStart = performance.now();
+  await model.generate(gen);
+  const dt = (performance.now() - t0) / 1000;
+  const promptTok = inputs.input_ids.dims.at(-1);
+  post({ type: "complete", text, nTok, tps: nTok > 1 ? (nTok - 1) / dt : 0, ttft: (t0 - tStart) / 1000, promptTok, ctxUsed: promptTok + nTok, ctx: tCtx });
+}
+
+// ---------------------------------------------------------------------------
+// Contournement d'un bug de compilation WebGPU sur les GPU Qualcomm Adreno 6xx (Chrome Android) :
+// « textureStore(t, c, vec4<f32>(<vec4<f16>>)) » fait échouer la pipeline (VK_ERROR_UNKNOWN), ce qui
+// rendait 124 des 202 pipelines de LiteRT-LM invalides et Gemma 4 muet. Passer par une variable
+// vec4<f32> intermédiaire suffit. Repro minimale : shader_repro.html. Appliqué aux GPU Qualcomm
+// (forcer partout avec ?fix=1, désactiver avec ?fix=0).
+// ---------------------------------------------------------------------------
+function splitTopLevel(s) {
+  const parts = []; let depth = 0, cur = "";
+  for (const ch of s) {
+    if (ch === "(" || ch === "<" && /vec\d$|array$|ptr$|texture_[a-z_0-9]*$/.test(cur)) depth++;
+    if (ch === ")" || ch === ">" && depth > 0 && /[a-z0-9_]$/.test(cur)) depth--;
+    if (ch === "," && depth === 0) { parts.push(cur); cur = ""; } else cur += ch;
+  }
+  parts.push(cur); return parts;
+}
+function fixWGSL(code) {
+  if (!/enable\s+f16/.test(code) || !code.includes("textureStore")) return code;
+  let out = "", i = 0, n = 0;
+  for (;;) {
+    const j = code.indexOf("textureStore(", i);
+    if (j < 0) { out += code.slice(i); break; }
+    let k = j + 13, depth = 1;
+    while (k < code.length && depth) { if (code[k] === "(") depth++; else if (code[k] === ")") depth--; k++; }
+    const args = code.slice(j + 13, k - 1);
+    const semi = code.indexOf(";", k);
+    const parts = splitTopLevel(args);
+    const last = parts.at(-1).trim();
+    if (semi === k && parts.length >= 3 && last.startsWith("vec4<f32>")) {
+      out += code.slice(i, j) + `{ var _ts${n} : vec4<f32> = ${last}; textureStore(${parts.slice(0, -1).join(",")}, _ts${n}); }`;
+      n++; i = semi + 1;
+    } else { out += code.slice(i, k); i = k; }
+  }
+  return out;
+}
+let wgslFix = "auto", wgslFixed = 0;
+function installWgslFix() {
+  if (!self.GPUAdapter || GPUAdapter.prototype.__fixInstalled) return;
+  const orig = GPUAdapter.prototype.requestDevice;
+  GPUAdapter.prototype.requestDevice = async function (desc) {
+    const dev = await orig.call(this, desc);
+    const on = wgslFix === "1" || (wgslFix !== "0" && /qualcomm/i.test(this.info?.vendor || ""));
+    if (on) {
+      const csm = dev.createShaderModule.bind(dev);
+      dev.createShaderModule = (d) => { const c = fixWGSL(d.code); if (c !== d.code) { wgslFixed++; d = { ...d, code: c }; } return csm(d); };
+      post({ type: "log", text: "contournement WGSL f16/textureStore actif (" + (this.info?.vendor || "?") + ")" });
+    }
+    dev.addEventListener?.("uncapturederror", (e) => { if (self.DEBUG) post({ type: "log", text: "WebGPU : " + String(e.error?.message).split("\n")[0] }); });
+    return dev;
+  };
+  GPUAdapter.prototype.__fixInstalled = true;
+}
+
+// Choix de la carte graphique (PC à deux GPU) : on impose powerPreference à toutes les demandes d'adaptateur,
+// y compris celles faites en interne par LiteRT-LM et ONNX Runtime.
+function forceGpu(power) {
+  if (!power || !self.navigator?.gpu || self.navigator.gpu.__forced) return;
+  const gpu = self.navigator.gpu, orig = gpu.requestAdapter.bind(gpu);
+  gpu.requestAdapter = (opts = {}) => orig({ ...opts, powerPreference: power });
+  gpu.__forced = true;
+}
+
+self.onmessage = async ({ data }) => {
+  if (data.debug) self.DEBUG = true;
+  if (data.srcMode) self.SRC_MODE = data.srcMode;
+  if (data.type === "load") { self.MOBILE = !!data.mobile; self.FORCE_VISION = !!data.forceVision; }
+  if (data.type === "load") { wgslFix = data.wgslFix || "auto"; installWgslFix(); forceGpu(data.power); }
+  try {
+    if (data.type === "load") await (data.engine === "litert" ? loadLitert(data) : load(data));
+    else if (data.type === "generate") await (engine === "litert" ? generateLitert(data) : generate(data));
+    else if (data.type === "summarize") await summarize(data);
+    else if (data.type === "prime") await prime(data);
+    else if (data.type === "stop") { if (engine === "litert") { lStopped = true; lConv?.cancel(); } else stopper?.interrupt(); }
+  } catch (e) {
+    console.error(e);
+    post({ type: "error", text: String(e?.message || e) });
+  }
+};
+</script>
+
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const els = { model: $("model"), hw: $("hw"), engine: $("engine"), dtype: $("dtype"), load: $("load"), send: $("send"), input: $("input"),
+  chat: $("chat"), main: $("main"), status: $("status"), stext: $("stext"), bar: $("bar"), caps: $("caps"),
+  think: $("think"), maxtok: $("maxtok"), temp: $("temp"), imgbtn: $("imgbtn"), imgfile: $("imgfile"),
+  imgchip: $("imgchip"), imgdel: $("imgdel") };
+
+let worker = null, ready = false, busy = false, textOnly = false, history = [], pendingImage = null, botEl = null;
+
+function setStatus(text, cls = "") { els.stext.textContent = text; els.status.className = cls; els.status.title = text; if (cls === "ready") renderChips(); }
+// Pastilles d'état (barre du haut) : modèle, matériel, vitesse, mémoire.
+const HW_ICON = { dgpu: "developer_board", igpu: "laptop_chromebook", cpu: "memory", npu: "neurology" };
+const icon = (name, cls = "") => { const i = document.createElement("span"); i.className = "ms " + cls; i.textContent = name; return i; };
+const MODEL_SHORT = { E2B: "Gemma 4 E2B", E4B: "Gemma 4 E4B", Q06: "Qwen3 0.6B" };
+function renderChips() {
+  const c = loadedCfg, el = $("chips"); if (!el || !c) return;
+  const st = loadStats()[statKey(c.engine, c.hw, c.model)];
+  const hwName = { dgpu: caps.igpu ? "GPU" : "GPU", igpu: "iGPU", cpu: "CPU", npu: "NPU" }[c.hw];
+  const items = [["auto_awesome", MODEL_SHORT[c.model]], [HW_ICON[c.hw], hwName]];
+  if (st) items.push(["bolt", `${st >= 10 ? st.toFixed(0) : st.toFixed(1).replace(".", ",")} tok/s`]);
+  if (textOnly) items.push(["hide_image", ""]);
+  el.replaceChildren(...items.map(([i, t]) => { const s = document.createElement("span"); s.className = "chip"; s.append(icon(i), t); return s; }));
+}
+function renderHwChips() {
+  const el = $("hwchips"); if (!el) return;
+  const cfg = resolveConfig();
+  const rows = [
+    ["dgpu", caps.igpu ? "GPU dédié" : "GPU", caps.gpuName, caps.bw],
+    ["igpu", "iGPU", caps.igpuName, caps.igpuBw],
+    ["cpu", "CPU", `${caps.cores} cœurs`, null],
+    ["npu", "NPU", caps.npu ? "WebNN" : (caps.npuWhy || ""), null],
+  ];
+  el.replaceChildren(...rows.filter(([h]) => h !== "igpu" || caps.igpu).map(([h, name, sub, bw]) => {
+    const ok = hwAvail(h).ok, d = document.createElement("div");
+    d.className = "hwc " + (cfg?.hw === h ? "on" : ok ? "" : "off");
+    d.innerHTML = `<span class="ms"></span><span><b></b><small></small></span>`;
+    d.querySelector(".ms").textContent = HW_ICON[h];
+    d.querySelector("b").textContent = `${name} ${ok ? "✓" : "✗"}`;
+    d.querySelector("small").textContent = [sub, bw ? `${bw.toFixed(0)} Go/s` : ""].filter(Boolean).join(" · ");
+    return d;
+  }));
+}
+function fmtGB(b) { return (b / 1e9).toFixed(2) + " Go"; }
+
+// ---------- Détection du système et du matériel ----------
+const caps = { webgpu: false, f16: false, webnn: "ml" in navigator, nn: {}, threads: crossOriginIsolated, cores: navigator.hardwareConcurrency || "?" };
+const NPU_LINUX_MSG = "NPU : aucun navigateur ne pilote encore le NPU sous Linux (Chrome accepte WebNN « npu » mais calcule sur CPU ; Intel n'a pas de date). Les modèles LiteRT pour NPU Intel/Qualcomm ne tournent qu'en natif, pas dans une page web.";
+
+async function detectOS() {
+  const ua = navigator.userAgent;
+  let os = "", ver = "", arch = "";
+  try {
+    const h = await navigator.userAgentData?.getHighEntropyValues(["platform", "platformVersion", "architecture", "bitness"]);
+    if (h?.platform) {
+      os = h.platform; arch = h.architecture || "";
+      // Windows 11 = platformVersion ≥ 13 (Client Hints).
+      if (os === "Windows") ver = parseInt(h.platformVersion) >= 13 ? "11" : "10";
+      if (os === "macOS") ver = h.platformVersion.split(".")[0];
+    }
+  } catch {}
+  if (!os) os = /Windows/.test(ua) ? "Windows" : /Android/.test(ua) ? "Android" : /CrOS/.test(ua) ? "Chrome OS"
+    : /iPhone|iPad/.test(ua) ? "iOS" : /Mac OS X|Macintosh/.test(ua) ? "macOS" : /Linux/.test(ua) ? "Linux" : "inconnu";
+  // iPadOS se présente comme un Mac : on le reconnaît à l'écran tactile.
+  if (os === "macOS" && navigator.maxTouchPoints > 1) os = "iPadOS";
+  const browser = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "navigateur";
+  const mobile = navigator.userAgentData?.mobile || /Android|iPhone|iPad|iPod/.test(ua) || os === "iPadOS";
+  if (/iPhone|iPad|iPod/.test(ua) || os === "iPadOS") { os = os === "iPadOS" ? "iPadOS" : "iOS"; }
+  return { os, ver, arch, browser: /iPhone|iPad|iPod/.test(ua) || os === "iPadOS" ? (/CriOS/.test(ua) ? "Chrome (WebKit)" : /FxiOS/.test(ua) ? "Firefox (WebKit)" : "Safari") : browser, mobile };
+}
+
+async function detect() {
+  Object.assign(caps, await detectOS());
+  if (navigator.gpu) {
+    try {
+      const a = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
+      if (a) { caps.webgpu = true; caps.f16 = a.features.has("shader-f16"); caps.gpuName = a.info?.description || a.info?.vendor || ""; caps.gpuVendor = a.info?.vendor || ""; }
+      // Deuxième GPU (souvent l'iGPU) : l'adaptateur « low-power » est-il différent ?
+      const b = await navigator.gpu.requestAdapter({ powerPreference: "low-power" });
+      const id = (x) => x && `${x.info?.vendor}|${x.info?.architecture}|${x.info?.device}`;
+      if (a) caps.gpuId = id(a);
+      if (a && b && id(a) !== id(b)) { caps.igpu = true; caps.igpuName = b.info?.vendor || "iGPU"; caps.igpuF16 = b.features.has("shader-f16"); caps.igpuId = id(b); }
+      // Micro-benchmark de bande passante mémoire (la génération d'un LLM en dépend) pour comparer les GPU.
+      if (a) caps.bw = await gpuBandwidth(a);
+      if (caps.igpu) caps.igpuBw = await gpuBandwidth(b);
+    } catch (e) { console.warn("Détection GPU :", e); }
+  }
+  // Apple Silicon : Safari annonce « Intel Mac » dans son User-Agent, on se fie donc au GPU (vendor « apple ») ou à l'architecture.
+  caps.appleSilicon = caps.os === "macOS" && (caps.gpuVendor === "apple" || caps.arch === "arm");
+  if (caps.appleSilicon) { caps.arch = ""; caps.gpuName = "Apple Silicon"; }
+  if ((caps.os === "iOS" || caps.os === "iPadOS") && caps.webgpu) caps.gpuName = "Apple";
+  if (caps.webnn) {
+    for (const t of ["npu", "gpu", "cpu"]) {
+      try { await navigator.ml.createContext({ deviceType: t }); caps.nn[t] = true; } catch { caps.nn[t] = false; }
+    }
+  }
+  // Le NPU n'est réellement exploitable dans le navigateur que sous Windows (WebNN → Windows ML / OpenVINO, QNN…)
+  // et macOS (WebNN → Core ML / Neural Engine). Sous Linux, le contexte « npu » retombe sur le CPU.
+  const npuRealOS = caps.os === "Windows" || caps.os === "macOS";
+  caps.npu = !!caps.nn.npu && npuRealOS;
+
+  if (caps.mobile) {
+    const e4b = [...els.model.options].find((o) => o.value === "E4B");
+    e4b.textContent += " — lourd pour un mobile";
+  }
+  caps.npuWhy = !npuRealOS ? `non supporté sous ${caps.os}` : !caps.webnn ? "WebNN désactivé" : "pas de NPU détecté";
+  updateChoices();
+
+  const osLabel = `${caps.os}${caps.ver ? " " + caps.ver : ""}${caps.appleSilicon ? " · Apple Silicon" : caps.arch ? " (" + caps.arch + ")" : ""} · ${caps.browser}`;
+  els.caps.textContent = osLabel;
+
+  // Conseils adaptés au système.
+  const tips = [];
+  if (!caps.webgpu) {
+    if (caps.os === "Linux") tips.push("GPU : sur certains PC Linux, Chrome n'active pas Vulkan, et donc pas WebGPU. Activez chrome://flags/#enable-vulkan puis relancez Chrome (ou lancez « google-chrome --enable-features=Vulkan »). Sans cela, la page fonctionne quand même sur CPU, plus lentement.");
+    else if (caps.os === "iOS" || caps.os === "iPadOS") tips.push("GPU : il faut iOS / iPadOS 26 ou plus récent (WebGPU actif par défaut dans Safari et tous les navigateurs iOS). Mettez à jour l'appareil.");
+    else if (caps.os === "Android") tips.push("GPU : il faut Chrome (ou Edge, Samsung Internet) récent sur Android 12+ avec un GPU compatible (Adreno, Mali, Xclipse…). Mettez à jour le navigateur.");
+    else if (caps.os === "macOS") tips.push("GPU : WebGPU est actif par défaut dans Safari 26+ (macOS/iOS 26), Chrome et Edge, et Firefox 147+ sur Mac Apple Silicon. Mettez à jour le navigateur.");
+    else tips.push("GPU : mettez à jour Chrome, Edge ou Firefox (WebGPU est actif par défaut sous Windows) et vérifiez les pilotes graphiques.");
+  }
+  if (caps.os === "Windows" && !caps.npu) tips.push(`NPU : activez WebNN dans ${caps.browser === "Edge" ? "edge://flags" : "chrome://flags"} (#web-machine-learning-neural-network). Il faut Windows 11 24H2+ et le pilote NPU à jour (Intel, AMD ou Qualcomm).`);
+  if (caps.os === "Linux" || caps.os === "Chrome OS") tips.push(NPU_LINUX_MSG);
+  if (caps.mobile) tips.push("Mobile : utilisez Gemma 4 E2B (2,3 Go à télécharger une fois, en Wi-Fi de préférence), au moins 6 Go de RAM, et gardez l'onglet au premier plan pendant le chargement. Le premier chargement compile les shaders et peut prendre une minute.");
+  if (caps.appleSilicon && caps.webgpu) tips.push("Mac Apple Silicon : le GPU et la mémoire unifiée conviennent très bien ; Gemma 4 E4B est un bon choix à partir de 16 Go de RAM.");
+  if (caps.npu) tips.push("NPU : chemin expérimental. Les opérations non gérées par le NPU (attention à taille variable, cache KV) sont exécutées sur le CPU, la vitesse dépend fortement du pilote.");
+  if (tips.length) {
+    const h = document.createElement("div"); h.className = "tips";
+    for (const t of tips) { const d = document.createElement("div"); d.textContent = t; h.appendChild(d); }
+    $("tips").appendChild(h);
+  }
+  if (!isSecureContext) warn("Page ouverte en file:// : pas de cache, le modèle sera retéléchargé à chaque fois. Lancez <code>python3 serve.py</code> et ouvrez http://localhost:8000.");
+  else if (!crossOriginIsolated) warn("Isolation cross-origin absente : le mode CPU n'utilisera qu'un seul cœur. Servez la page avec <code>serve.py</code> pour le multithread.");
+}
+function warn(html) { const d = document.createElement("div"); d.className = "warn"; d.innerHTML = html; els.chat.prepend(d); }
+
+// ---------- Choix moteur × matériel, et « Auto » = le plus rapide ----------
+// Bande passante mémoire d'un adaptateur WebGPU (copie de 64 Mo × 10), en Go/s.
+async function gpuBandwidth(adapter) {
+  let device;
+  try {
+    device = await adapter.requestDevice();
+    const N = 64 * 1024 * 1024, mk = (u) => device.createBuffer({ size: N, usage: u });
+    const src = mk(GPUBufferUsage.STORAGE), dst = mk(GPUBufferUsage.STORAGE);
+    const mod = device.createShaderModule({ code: `
+      @group(0) @binding(0) var<storage, read> s: array<vec4<f32>>;
+      @group(0) @binding(1) var<storage, read_write> d: array<vec4<f32>>;
+      @compute @workgroup_size(256) fn main(@builtin(global_invocation_id) g: vec3<u32>) { d[g.x] = s[g.x]; }` });
+    const pipe = device.createComputePipeline({ layout: "auto", compute: { module: mod, entryPoint: "main" } });
+    const bg = device.createBindGroup({ layout: pipe.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: src } }, { binding: 1, resource: { buffer: dst } }] });
+    const run = async (reps) => {
+      const enc = device.createCommandEncoder();
+      for (let i = 0; i < reps; i++) { const p = enc.beginComputePass(); p.setPipeline(pipe); p.setBindGroup(0, bg); p.dispatchWorkgroups(N / 16 / 256); p.end(); }
+      device.queue.submit([enc.finish()]);
+      await device.queue.onSubmittedWorkDone();
+    };
+    await run(2);
+    const t0 = performance.now(); await run(10); const dt = (performance.now() - t0) / 1000;
+    return (2 * N * 10) / dt / 1e9;
+  } catch (e) { console.warn("Benchmark GPU :", e); return 0; }
+  finally { device?.destroy(); }
+}
+
+const ENGINE_LABEL = { litert: "LiteRT-LM", tjs: "transformers.js" };
+// Modèles : fichier LiteRT-LM, export ONNX éventuel, tailles (Go) et cache KV approximatif (Go pour 8k tokens).
+const MODELS = {
+  E2B: { name: "Gemma 4 E2B", litert: { uri: "hf://litert-community/gemma-4-E2B-it-litert-lm", backend: "GPU_ARTISAN", vision: true, size: 2.34 },
+    tjs: { size: { q4: 3.73, q4f16: 3.21, fp16: 4.1 }, cpu: 3.7 }, kv: 0.2, ple: 1.4 },
+  E4B: { name: "Gemma 4 E4B", litert: { uri: "hf://litert-community/gemma-4-E4B-it-litert-lm", backend: "GPU_ARTISAN", vision: true, size: 3.31 },
+    tjs: { size: { q4: 5.7, q4f16: 4.9, fp16: 6.5 }, cpu: 5.7 }, kv: 0.35, ple: 1.9 },
+  // Version 4 bits : la version 8 bits est décompressée en float32 sur le GPU par LiteRT-LM (2,8 Go de buffers
+  // mesurés sur Android pour un fichier de 0,6 Go), ce qui fait planter les téléphones.
+  Q06: { name: "Qwen3 0.6B", litert: { uri: "hf://litert-community/Qwen3-0.6B/Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm", backend: "GPU", vision: false, size: 0.34 },
+    tjs: null, kv: 0.45, ple: 0 },
+};
+const isApple = () => caps.os === "iOS" || caps.os === "iPadOS";
+function hwLabel(h) {
+  if (h === "dgpu") return caps.igpu ? `GPU dédié (${caps.gpuName})` : `GPU${caps.gpuName ? " (" + caps.gpuName + ")" : ""}`;
+  if (h === "igpu") return `iGPU${caps.igpuName ? " (" + caps.igpuName + ")" : ""}`;
+  return h === "cpu" ? "CPU" : "NPU";
+}
+function hwAvail(h) {
+  if (h === "dgpu") return caps.webgpu ? { ok: true } : { ok: false, why: "WebGPU absent" };
+  if (h === "igpu") return caps.igpu ? { ok: true } : { ok: false, why: caps.webgpu ? "un seul GPU" : "WebGPU absent" };
+  if (h === "cpu") return isApple() ? { ok: false, why: "mémoire insuffisante sur iOS" } : { ok: true };
+  return caps.npu ? { ok: true } : { ok: false, why: caps.npuWhy || "indisponible" };
+}
+function combo(engine, hw) {
+  const a = hwAvail(hw);
+  if (!a.ok) return a;
+  if (engine === "tjs" && !MODELS[els.model.value].tjs) return { ok: false, why: "pas d'export transformers.js de ce modèle" };
+  if (engine === "litert") {
+    if (hw === "cpu") return { ok: false, why: "LiteRT-LM plante sur CPU avec Gemma 4" };
+    if (hw === "npu") return { ok: false, why: "pas de NPU dans LiteRT-LM web" };
+    if (caps.litertBroken) return { ok: false, why: "a échoué sur cet appareil" };
+  }
+  return { ok: true };
+}
+
+// Vitesses mesurées (tok/s), mémorisées par appareil : « Auto » s'en sert dès qu'elles existent.
+const STATS_KEY = "gemma4-speed-v1";
+function loadStats() { try { return JSON.parse(localStorage.getItem(STATS_KEY)) || {}; } catch { return {}; } }
+function statKey(engine, hw, model = els.model.value) { return [model, engine, hw, hw === "dgpu" ? caps.gpuId : hw === "igpu" ? caps.igpuId : ""].join("|"); }
+function recordSpeed(cfg, tps) {
+  if (!cfg || !(tps > 0)) return;
+  const st = loadStats(), k = statKey(cfg.engine, cfg.hw, cfg.model);
+  st[k] = st[k] ? 0.5 * st[k] + 0.5 * tps : tps;
+  try { localStorage.setItem(STATS_KEY, JSON.stringify(st)); } catch {}
+  updateChoices();
+}
+function estimate(engine, hw) {
+  const m = loadStats()[statKey(engine, hw)];
+  if (m) return { tps: m, measured: true };
+  // Sans mesure : le décodage est limité par la bande passante mémoire (~1,3 Go lus par token pour E2B).
+  const gb = { E2B: 1.3, E4B: 2.2, Q06: 0.5 }[els.model.value] || 1.3;
+  if (hw === "dgpu" || hw === "igpu") {
+    const bw = (hw === "dgpu" ? caps.bw : caps.igpuBw) || (hw === "dgpu" ? 100 : 50);
+    return { tps: (bw / gb) * (engine === "litert" ? 0.35 : 0.07), measured: false };
+  }
+  return { tps: hw === "npu" ? 1.5 * (1.3 / gb) : 0.8 * (1.3 / gb), measured: false };
+}
+function makeCfg(engine, hw) {
+  const power = hw === "igpu" ? "low-power" : "high-performance", model = els.model.value;
+  if (engine === "litert") return { engine, hw, model, device: "litert", dtype: "q4", power, litert: MODELS[model].litert };
+  const device = hw === "cpu" ? "wasm" : hw === "npu" ? "webnn-npu" : "webgpu";
+  const f16 = hw === "igpu" ? caps.igpuF16 : caps.f16;
+  let dtype = els.dtype.value;
+  if (dtype === "auto") dtype = device === "wasm" ? "q4" : device === "webnn-npu" ? "fp16" : f16 ? "q4f16" : "q4";
+  return { engine, hw, model, device, dtype, power };
+}
+const ALL_HW = ["dgpu", "igpu", "npu", "cpu"], ALL_ENG = ["litert", "tjs"];
+function resolveConfig(engSel = els.engine.value, hwSel = els.hw.value) {
+  let best = null;
+  for (const e of engSel === "auto" ? ALL_ENG : [engSel])
+    for (const h of hwSel === "auto" ? ALL_HW : [hwSel]) {
+      if (!combo(e, h).ok) continue;
+      const est = estimate(e, h);
+      if (!best || est.tps > best.est.tps) best = { e, h, est };
+    }
+  return best ? { ...makeCfg(best.e, best.h), est: best.est } : null;
+}
+const fmtTps = (est) => `${est.measured ? "" : "~"}${est.tps >= 10 ? est.tps.toFixed(0) : est.tps.toFixed(1)} tok/s${est.measured ? " mesuré" : " estimé"}`;
+function cfgLabel(cfg) { return `${ENGINE_LABEL[cfg.engine]} · ${hwLabel(cfg.hw)}`; }
+
+// Met à jour les deux menus : options impossibles grisées (avec la raison) selon le choix de l'autre menu.
+function updateChoices() {
+  for (const o of els.hw.options) {
+    if (o.value === "auto") continue;
+    const engs = els.engine.value === "auto" ? ALL_ENG : [els.engine.value];
+    const ok = engs.filter((e) => combo(e, o.value).ok);
+    const why = hwAvail(o.value).ok ? combo(engs[0], o.value).why : hwAvail(o.value).why;
+    o.disabled = ok.length === 0;
+    const best = ok.map((e) => estimate(e, o.value)).sort((x, y) => y.tps - x.tps)[0];
+    o.textContent = hwLabel(o.value) + (o.disabled ? ` — ${why}` : `  ${fmtTps(best)}${o.value === "npu" ? " · expérimental" : ""}`);
+  }
+  for (const o of els.engine.options) {
+    if (o.value === "auto") continue;
+    const hws = els.hw.value === "auto" ? ALL_HW : [els.hw.value];
+    const ok = hws.filter((h) => combo(o.value, h).ok);
+    o.disabled = ok.length === 0;
+    const base = o.value === "litert" ? "LiteRT-LM (Google)" : "transformers.js (ONNX)";
+    o.textContent = base + (o.disabled ? ` — ${combo(o.value, hws[0]).why}` : "");
+  }
+  // Un choix devenu impossible repasse en Auto.
+  if (els.hw.selectedOptions[0]?.disabled) els.hw.value = "auto";
+  if (els.engine.selectedOptions[0]?.disabled) els.engine.value = "auto";
+  const cfg = resolveConfig();
+  els.hw.options[0].textContent = "Auto" + (cfg ? ` → ${hwLabel(cfg.hw)}` : "");
+  els.engine.options[0].textContent = "Auto" + (cfg ? ` → ${ENGINE_LABEL[cfg.engine]}` : "");
+  els.load.title = cfg ? `${cfgLabel(cfg)} · ${fmtTps(cfg.est)}` : "Aucune combinaison disponible";
+  if (!busy) els.dtype.disabled = !cfg || cfg.engine === "litert";
+  updateMem();
+  updateStore();
+  renderHwChips();
+}
+
+// ---------- Mémoire ----------
+// Un navigateur ne donne ni la RAM libre ni la VRAM. On utilise :
+//  - /sysinfo de serve.py quand la page est servie par ce même PC (RAM libre, VRAM NVIDIA) ;
+//  - sinon navigator.deviceMemory (RAM totale approximative, plafonnée à 8 Go par Chrome).
+let sys = null, memBefore = null;
+async function refreshSys() {
+  const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname) && !caps.mobile;
+  if (!local) return;
+  try { const r = await fetch("/sysinfo", { cache: "no-store" }); if (r.ok) sys = await r.json(); } catch {}
+}
+const GiB = 1024 ** 3, fmtG = (b) => (b / GiB).toFixed(1).replace(".", ",") + " Go";
+const sharedGpu = (hw) => hw === "igpu" || caps.mobile || caps.appleSilicon || caps.os === "iOS" || caps.os === "iPadOS";
+
+// Besoin estimé en Go : { vram, ram, peak } (peak = pic de RAM pendant le chargement).
+function memNeed(cfg) {
+  const M = MODELS[cfg.model];
+  const ctxF = caps.lite ? 0.25 : caps.mobile ? 0.5 : 1, kv = M.kv * ctxF;
+  if (cfg.engine === "litert") {
+    // LiteRT-LM web garde les embeddings par couche (Gemma 4 « E ») en mémoire WASM, et copie le modèle au chargement.
+    const W = M.litert.size, vision = M.litert.vision && !caps.mobile && !caps.lite ? 0.6 : 0;
+    const host = 0.4 + M.ple + vision, gpu = W - M.ple + kv + 0.2;
+    // Mobile : calibré sur un OnePlus 8T (E2B ≈ 1,8 Go consommés et OK ; E4B tué à la 1re réponse).
+    if (caps.mobile) { const ram = W * 0.75 + kv + 0.3; return { ram, peak: ram + 0.3, vram: 0 }; }
+    if (sharedGpu(cfg.hw)) return { ram: host + gpu, peak: host + gpu + 1.0, vram: 0 };
+    return { ram: host, peak: host + 1.0, vram: gpu };
+  }
+  const T = M.tjs;
+  if (cfg.device === "wasm") return { ram: T.cpu + 0.4, peak: T.cpu + 1.5, vram: 0 };
+  const W = T.size[cfg.dtype] || T.size.q4;
+  if (cfg.device === "webnn-npu") return { ram: W + 0.5, peak: W + 2, vram: 0 };
+  if (sharedGpu(cfg.hw)) return { ram: W + kv + 0.6, peak: W * 2 + 0.6, vram: 0 };
+  return { ram: 1.0, peak: W + 1.0, vram: W + kv };
+}
+
+// Mémoire disponible pour ce choix : { ram, vram } en Go (null = inconnue) + texte.
+function memAvail(cfg) {
+  const out = { ram: null, vram: null, parts: [] };
+  if (sys?.ram_available) { out.ram = sys.ram_available / GiB; out.parts.push(`RAM libre ${fmtG(sys.ram_available)} / ${fmtG(sys.ram_total)}`); }
+  else if (navigator.deviceMemory) out.parts.push(`RAM de l'appareil ${navigator.deviceMemory >= 8 ? "≥ 8" : "~" + navigator.deviceMemory} Go (mémoire libre inaccessible au navigateur)`);
+  const nv = sys?.gpus?.find((g) => g.vendor === "nvidia");
+  if (nv && caps.gpuVendor === "nvidia") {
+    out.parts.push(`VRAM libre ${fmtG(nv.free)} / ${fmtG(nv.total)}`);
+    if (cfg?.hw === "dgpu") out.vram = nv.free / GiB;
+  }
+  // Mobile sans info : on considère qu'environ 40 % de la RAM est disponible pour un onglet.
+  if (out.ram === null && caps.mobile && navigator.deviceMemory) out.ram = navigator.deviceMemory * 0.4, out.ramGuess = true;
+  return out;
+}
+
+function lighter(model) { return model === "E4B" ? "E2B" : model === "E2B" ? "Q06" : null; }
+
+function updateMem() {
+  const el = $("mem"); if (!el || !caps.os) return;
+  const cfg = loadedCfg && ready ? loadedCfg : resolveConfig();
+  if (!cfg) { el.textContent = ""; return; }
+  const need = memNeed(cfg), av = memAvail(cfg);
+  const n = [];
+  if (need.vram) n.push(`~${need.vram.toFixed(1).replace(".", ",")} Go de VRAM`);
+  n.push(`~${need.ram.toFixed(1).replace(".", ",")} Go de RAM${need.vram ? "" : sharedGpu(cfg.hw) && cfg.device !== "wasm" ? " (partagée avec le GPU)" : ""}`);
+  let risk = false;
+  if (av.vram !== null && need.vram > av.vram * 0.95) risk = true;
+  if (av.ram !== null && need.peak > av.ram) risk = true;
+  let text = av.parts.join(" · ");
+  if (ready && loadedCfg) {
+    text += ` — ${MODELS[loadedCfg.model].name} chargé : ${n.join(" + ")} (estimé)`;
+    if (memBefore && sys) {
+      const dR = (memBefore.ram_available - sys.ram_available) / GiB;
+      const b = memBefore.gpus?.find((g) => g.vendor === "nvidia"), a = sys.gpus?.find((g) => g.vendor === "nvidia");
+      const dV = a && b ? (a.used - b.used) / GiB : 0;
+      text += ` · mesuré : ${dV > 0.05 ? "+" + dV.toFixed(1).replace(".", ",") + " Go VRAM, " : ""}+${Math.max(0, dR).toFixed(1).replace(".", ",")} Go RAM`;
+    }
+  } else {
+    text += ` — ce choix demande ${n.join(" + ")}, pic ~${need.peak.toFixed(1).replace(".", ",")} Go au chargement`;
+    if (risk) {
+      const l = lighter(cfg.model);
+      text += ` ⚠ risque de manquer de mémoire${av.ramGuess ? " (estimation)" : ""}` + (l ? ` → essayez ${MODELS[l].name}` : " → fermez d'autres applications ou onglets");
+    } else if (av.ram !== null || av.vram !== null) text += " ✓";
+  }
+  el.title = "Mémoire : " + text;
+  const l2 = lighter(cfg.model);
+  el.textContent = ready && loadedCfg ? `Mémoire utilisée ${n.join(" + ")}`
+    : `Besoin ${n.join(" + ")}` + (risk ? ` · risque de manque de mémoire${l2 ? ", essayez " + MODELS[l2].name : ""}` : (av.ram !== null || av.vram !== null ? " ✓" : ""));
+  el.classList.toggle("warn-mem", risk && !ready);
+}
+setInterval(async () => { if (!busy) { await refreshSys(); updateMem(); } }, 5000);
+
+// ---------- Stockage (modèles en cache) ----------
+const CACHES = ["gemma4-litert", "transformers-cache"];
+// Regroupe les fichiers en cache par modèle (dépôt Hugging Face).
+async function cachedModels() {
+  const groups = new Map();
+  for (const name of CACHES) {
+    let c; try { c = await caches.open(name); } catch { continue; }
+    for (const req of await c.keys()) {
+      const m = req.url.match(/huggingface\.co\/([^/]+\/[^/]+)\/resolve\/[^/]+\/(.+)$/);
+      const repo = m ? m[1] : "autre", file = m ? m[2] : req.url;
+      let size = 0; try { size = (await (await c.match(req)).blob()).size; } catch {}
+      const key = name === "gemma4-litert" ? `${repo} · ${file.split("/").pop()}` : repo;
+      const g = groups.get(key) || { key, size: 0, entries: [] };
+      g.size += size; g.entries.push([name, req]); groups.set(key, g);
+    }
+  }
+  return [...groups.values()].sort((a, b) => b.size - a.size);
+}
+let storeInfo = { usage: 0, quota: 0, models: [] };
+async function updateStore() {
+  try {
+    const e = await navigator.storage.estimate();
+    storeInfo = { usage: e.usage || 0, quota: e.quota || 0, models: await cachedModels() };
+  } catch { return; }
+  const free = Math.max(0, storeInfo.quota - storeInfo.usage);
+  const cfg = resolveConfig(), need = cfg && !isCached(cfg) ? downloadSize(cfg) : 0;
+  const el = $("store");
+  $("storetext").textContent = `Stockage : ${storeInfo.models.length} modèle(s) en cache, ${fmtG(storeInfo.usage)} · encore ~${fmtG(free)} autorisés par le navigateur (le disque de l'appareil peut en avoir moins)` +
+    (need ? ` — ce choix téléchargera ~${fmtG(need)}${need > free * 0.95 ? " ⚠ place insuffisante : supprimez un modèle ci-dessous ou libérez de l'espace sur l'appareil" : ""}` : cfg ? " — modèle déjà téléchargé ✓" : "");
+  el.classList.toggle("warn-mem", !!need && need > free * 0.95);
+  if (!$("cachepanel").hidden) renderCachePanel();
+}
+const GB_ = 1e9;
+function downloadSize(cfg) {
+  const M = MODELS[cfg.model];
+  if (cfg.engine === "litert") return M.litert.size * GB_;
+  return (cfg.device === "wasm" ? M.tjs.cpu : (M.tjs.size[cfg.dtype] || M.tjs.size.q4)) * GB_;
+}
+function isCached(cfg) {
+  const M = MODELS[cfg.model];
+  if (cfg.engine === "litert") {
+    const repo = M.litert.uri.replace("hf://", "").split("/").slice(0, 2).join("/");
+    const file = M.litert.uri.split("/").length > 4 ? M.litert.uri.split("/").pop() : null;
+    return storeInfo.models.some((g) => g.key.startsWith(repo + " · ") && (!file || g.key.endsWith(file)) && (file || /-gpu\.litertlm$|-web\.litertlm$/.test(g.key) || M.litert.backend !== "GPU_ARTISAN"));
+  }
+  return storeInfo.models.some((g) => g.key === `onnx-community/gemma-4-${cfg.model}-it-ONNX` && g.size > downloadSize(cfg) * 0.8);
+}
+function renderCachePanel() {
+  const p = $("cachepanel"); p.innerHTML = "";
+  if (!storeInfo.models.length) { p.textContent = "Aucun modèle en cache."; return; }
+  for (const g of storeInfo.models) {
+    const row = document.createElement("div"); row.className = "row";
+    const label = document.createElement("span"); label.textContent = `${g.key} — ${fmtG(g.size)}`;
+    const del = document.createElement("button"); del.textContent = "Supprimer";
+    del.onclick = async () => {
+      if (busy) return;
+      for (const [name, req] of g.entries) { try { await (await caches.open(name)).delete(req); } catch {} }
+      await updateStore();
+    };
+    row.append(label, del); p.appendChild(row);
+  }
+}
+$("cache-btn").onclick = async () => { const p = $("cachepanel"); p.hidden = !p.hidden; if (!p.hidden) await updateStore(); };
+
+// Images sur mobile : activées sur les appareils de 8 Go et plus, sauf en mode économe.
+// (testé sur OnePlus 8T / 8 Go : Gemma 4 E2B + images OK ; après un plantage, le mode économe les coupe)
+function mobileVisionOk() { return true; }
+
+// ---------- Chargement ----------
+let fallbackTried = false;
+function startLoad(cfg) {
+  worker?.terminate();
+  const src = $("worker-src").textContent;
+  // Worker classique (pas « module ») : le chargeur WASM de LiteRT-LM utilise importScripts().
+  worker = new Worker(URL.createObjectURL(new Blob([src], { type: "text/javascript" })));
+  worker.onmessage = onWorker;
+  worker.onerror = (e) => { setStatus("Erreur worker : " + (e.message || "chargement de la bibliothèque impossible"), "error"); busy = false; refresh(); };
+  ready = false; busy = true; refresh();
+  els.bar.style.display = "block"; els.bar.firstElementChild.style.width = "0";
+  setStatus(`Initialisation : ${cfgLabel(cfg)}…`);
+  const q = new URLSearchParams(location.search);
+  // Repère posé pendant le chargement : s'il est encore là au prochain démarrage, l'onglet a planté (mémoire).
+  try { localStorage.setItem(CRASH_KEY, JSON.stringify({ engine: cfg.engine, hw: cfg.hw, model: cfg.model, t: Date.now() })); } catch {}
+  const lite = !!caps.lite;
+  memBefore = sys;
+  worker.postMessage({ type: "load", forceVision: q.get("vision") === "1" || (caps.mobile && !caps.lite && (navigator.deviceMemory || 0) >= 8 && q.get("vision") !== "0" && mobileVisionOk()), ctxOpt: opts().ctx, wgslFix: q.get("fix") || "auto", srcMode: q.get("src") || "", ctxOverride: +q.get("ctx") || 0, litert: cfg.litert, lite, power: cfg.power, engine: cfg.engine, modelKey: cfg.model, device: cfg.device, dtype: cfg.dtype, mobile: !!caps.mobile,
+    threads: +q.get("threads") || 0, debug: q.has("debug") });
+  loadedCfg = cfg;
+  els.load.dataset.cfg = `${MODELS[cfg.model].name} · ${cfgLabel(cfg)}${cfg.engine === "tjs" ? " · " + cfg.dtype : ""}`;
+}
+let loadedCfg = null;
+const CRASH_KEY = "gemma4-loading";
+function clearCrashFlag() { try { localStorage.removeItem(CRASH_KEY); } catch {} }
+function checkPreviousCrash() {
+  let prev = null;
+  try { prev = JSON.parse(localStorage.getItem(CRASH_KEY)); } catch {}
+  clearCrashFlag();
+  if (!prev || Date.now() - prev.t > 30 * 60 * 1000) return;
+  caps.lite = true;
+  warn(`Le dernier chargement (${MODELS[prev.model]?.name || prev.model}, ${ENGINE_LABEL[prev.engine] || prev.engine}) a fait planter l'onglet, sans doute par manque de mémoire. Mode économe activé : images désactivées et contexte réduit. Fermez d'autres onglets ou applis.`);
+  const l = lighter(prev.model);
+  if (l) { els.model.value = l; warn(`Modèle plus léger sélectionné : ${MODELS[l].name}.`); }
+}
+els.load.onclick = async () => {
+  if (busy) return;
+  closeSheets();
+  fallbackTried = false;
+  const cfg = resolveConfig();
+  if (!cfg) { setStatus("Aucune combinaison moteur / matériel disponible sur cet appareil.", "error"); return; }
+  await updateStore();
+  if (!isCached(cfg)) {
+    const need = downloadSize(cfg), free = storeInfo.quota - storeInfo.usage;
+    if (storeInfo.quota && need > free * 0.95) {
+      setStatus(`Place insuffisante pour télécharger ${MODELS[cfg.model].name} (~${fmtG(need)}, ~${fmtG(Math.max(0, free))} disponibles). Supprimez un modèle via « Gérer le cache » ou libérez de l'espace sur l'appareil.`, "error");
+      $("cachepanel").hidden = false; renderCachePanel(); return;
+    }
+    try { await navigator.storage.persist?.(); } catch {}
+  }
+  startLoad(cfg);
+};
+els.hw.onchange = els.engine.onchange = els.model.onchange = els.dtype.onchange = () => updateChoices();
+
+// Compilation : aucune API ne donne son avancement → barre indéterminée (elle montre juste que ça travaille).
+function startPhase(text) {
+  els.bar.style.display = "block";
+  els.bar.classList.add("busy");
+  setStatus(text + "…");
+}
+function stopPhase() { els.bar.classList.remove("busy"); }
+
+function onWorker({ data: m }) {
+  if (m.type !== "phase" && m.type !== "log") stopPhase();
+  switch (m.type) {
+    case "phase": startPhase(m.text); break;
+    case "primed":
+      busy = false; els.bar.classList.remove("busy"); els.bar.style.display = "none";
+      if (m.ctxUsed) { ctxUsed = m.ctxUsed; ctxExact = true; }
+      setStatus(`Prêt · ${els.load.dataset.cfg}`, "ready"); refresh(); updateCtx(); break;
+    case "summary": {
+      compressing = false; busy = false; stopPhase(); els.bar.style.display = "none";
+      compress._finish?.(m.text.trim());
+      setStatus(`Prêt · ${els.load.dataset.cfg}`, "ready"); refresh(); updateCtx(); convSave();
+      const next = pendingSend; pendingSend = null; next?.();
+      break;
+    }
+    case "log": console.log("[gemma]", m.text); break;
+    case "status": setStatus(m.text); break;
+    case "progress":
+      els.bar.firstElementChild.style.width = (100 * m.loaded / m.total).toFixed(1) + "%";
+      setStatus(`Téléchargement ${fmtGB(m.loaded)} / ${fmtGB(m.total)} — ${m.file.split("/").pop()}`);
+      break;
+    case "ready":
+      setTimeout(updateStore, 500);
+      clearCrashFlag();
+      ready = true;
+      ctxMax = m.ctx || 0; ctxUsed = 0; ctxExact = false; setTimeout(() => { updateCtx(); updateOptHint(); }, 0);
+      setTimeout(async () => { await refreshSys(); updateMem(); }, 1500); busy = false; textOnly = !!m.textOnly; if (textOnly) clearImage(); els.bar.style.display = "none";
+      setStatus(`Prêt · ${els.load.dataset.cfg}`, "ready"); refresh(); if (!matchMedia("(pointer: coarse)").matches) els.input.focus(); if ($("empty")) { $("empty").remove(); showEmpty(); } setTimeout(primeHistory, 0); break;
+    case "update": renderBot(m.text, `${m.nTok} tokens · ${m.tps.toFixed(1)} tok/s`); break;
+    case "complete": {
+      const { answer } = parse(m.text);
+      botMetaLast = `${m.nTok} tokens · ${m.tps.toFixed(1)} tok/s`;
+      renderBot(m.text, `${m.nTok} tokens · ${m.tps.toFixed(1)} tok/s · 1er token ${m.ttft.toFixed(2)} s · prompt ${m.promptTok} tokens`, true);
+      history.push({ role: "assistant", content: [{ type: "text", text: answer }] });
+      if (m.nTok >= 16) recordSpeed(loadedCfg, m.tps);
+      setTimeout(renderChips, 0);
+      if (m.ctxUsed) { ctxUsed = m.ctxUsed; ctxExact = true; } if (m.ctx) ctxMax = m.ctx;
+      setTimeout(updateCtx, 0);
+      busy = false; botEl = null; setStatus(`Prêt · ${els.load.dataset.cfg}`, "ready"); refresh();
+      convAddBot(answer, parse(m.text).thinking, botMetaLast); break;
+    }
+    case "error":
+      clearCrashFlag();
+      if (compressing) { compressing = false; pendingSend = null; stopPhase(); addSys("Compression impossible : " + m.text); }
+      if (!ready && loadedCfg?.engine === "litert" && els.engine.value === "auto" && !fallbackTried) {
+        fallbackTried = true;
+        caps.litertBroken = true;
+        console.warn("LiteRT-LM a échoué, repli sur transformers.js :", m.text);
+        startLoad({ ...makeCfg("tjs", loadedCfg.hw), est: estimate("tjs", loadedCfg.hw) });
+        updateChoices();
+        setStatus("LiteRT-LM indisponible (" + m.text.slice(0, 80) + ") → repli sur transformers.js WebGPU…");
+        break;
+      }
+      busy = false; els.bar.style.display = "none";
+      if (botEl) { botEl.querySelector(".body").textContent += "\n[Erreur] " + m.text; botEl = null; history.pop(); }
+      setStatus("Erreur : " + m.text + (ready ? "" : " — essayez un autre matériel ou une autre précision."), "error");
+      refresh(); break;
+  }
+}
+
+// ---------- Rendu ----------
+function parse(raw) {
+  let thinking = "", answer = raw;
+  const s = raw.indexOf("<|channel>");
+  if (s !== -1) {
+    const e = raw.indexOf("<channel|>", s);
+    thinking = raw.slice(s + 10, e === -1 ? undefined : e).replace(/^thought\n?/, "");
+    answer = e === -1 ? "" : raw.slice(0, s) + raw.slice(e + 10);
+  }
+  answer = answer.replace(/<\|?(turn|eos|bos|pad|channel|tool|tool_response|image|audio|video|"|end_of_turn|start_of_turn)\|?>/g, "").replace(/<(bos|eos|pad)>/g, "").trim();
+  return { thinking: thinking.trim(), answer, thinkingOpen: s !== -1 && raw.indexOf("<channel|>", s) === -1 };
+}
+
+// Rendu Markdown minimal et sûr (le texte est échappé avant toute mise en forme).
+function md(src) {
+  const esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const inline = (t) => esc(t)
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/__([^_]+)__/g, "<strong>$1</strong>")
+    .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, "$1<em>$2</em>")
+    .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  const out = []; let list = null, para = [];
+  const flushP = () => { if (para.length) { out.push("<p>" + para.map(inline).join("<br>") + "</p>"); para = []; } };
+  const flushL = () => { if (list) { out.push(`<${list.t}>` + list.items.map((i) => "<li>" + inline(i) + "</li>").join("") + `</${list.t}>`); list = null; } };
+  const lines = src.replace(/\r/g, "").split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
+    if (/^```/.test(l)) { flushP(); flushL(); const code = []; while (++i < lines.length && !/^```/.test(lines[i])) code.push(lines[i]); out.push("<pre><code>" + esc(code.join("\n")) + "</code></pre>"); continue; }
+    let m;
+    if ((m = l.match(/^(#{1,4})\s+(.*)$/))) { flushP(); flushL(); out.push(`<h${m[1].length}>${inline(m[2])}</h${m[1].length}>`); continue; }
+    if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(l)) { flushP(); flushL(); out.push("<hr>"); continue; }
+    if ((m = l.match(/^\s*[-*+]\s+(.*)$/))) { flushP(); if (!list || list.t !== "ul") { flushL(); list = { t: "ul", items: [] }; } list.items.push(m[1]); continue; }
+    if ((m = l.match(/^\s*\d+[.)]\s+(.*)$/))) { flushP(); if (!list || list.t !== "ol") { flushL(); list = { t: "ol", items: [] }; } list.items.push(m[1]); continue; }
+    if ((m = l.match(/^>\s?(.*)$/))) { flushP(); flushL(); out.push("<blockquote>" + inline(m[1]) + "</blockquote>"); continue; }
+    if (!l.trim()) { flushP(); flushL(); continue; }
+    if (list && /^\s{2,}\S/.test(l)) { list.items[list.items.length - 1] += " " + l.trim(); continue; }
+    flushL(); para.push(l);
+  }
+  flushP(); flushL();
+  return out.join("");
+}
+function setMeta(el, meta) {
+  el.replaceChildren(); el.title = meta || "";
+  const m = (meta || "").match(/([\d.]+) tok\/s/);
+  if (m) { const s = document.createElement("span"); s.append(icon("bolt", "sm"), ` ${(+m[1]).toFixed(1).replace(".", ",")} tok/s`); el.appendChild(s); }
+}
+
+function addMsg(cls) {
+  $("empty")?.remove();
+  const d = document.createElement("div"); d.className = "msg " + cls;
+  els.chat.appendChild(d); return d;
+}
+function scroll() { els.main.scrollTop = els.main.scrollHeight; }
+
+function renderBot(raw, meta, done) {
+  if (!botEl) return;
+  const { thinking, answer, thinkingOpen } = parse(raw);
+  let det = botEl.querySelector("details");
+  if (thinking) {
+    if (!det) { det = document.createElement("details"); det.className = "think"; det.innerHTML = "<summary></summary><div></div>"; det.open = true; botEl.prepend(det); }
+    det.querySelector("summary").textContent = thinkingOpen ? "Réflexion en cours…" : "Réflexion";
+    det.querySelector("div").textContent = thinking;
+    if (!thinkingOpen && det.dataset.closed !== "1") { det.open = false; det.dataset.closed = "1"; }
+  }
+  const body = botEl.querySelector(".body");
+  body.innerHTML = answer ? md(answer) : "";
+  body.classList.toggle("cursor", !done && !thinkingOpen);
+  setMeta(botEl.querySelector(".meta"), done ? meta : "");
+  scroll();
+}
+
+// ---------- Options (mémorisées sur l'appareil) ----------
+const OPT_KEY = "gemma4-options-v1";
+const optEls = { ctx: $("o-ctx"), topk: $("o-topk"), topp: $("o-topp"), comp: $("o-comp"), thr: $("o-thr"), sys: $("o-sys"),
+  maxtok: els.maxtok, temp: els.temp, think: els.think };
+function saveOpts() {
+  const o = {}; for (const [k, e] of Object.entries(optEls)) o[k] = e.type === "checkbox" ? e.checked : e.value;
+  try { localStorage.setItem(OPT_KEY, JSON.stringify(o)); } catch {}
+}
+function loadOpts() {
+  let o = null; try { o = JSON.parse(localStorage.getItem(OPT_KEY)); } catch {}
+  if (o) for (const [k, e] of Object.entries(optEls)) if (k in o) { if (e.type === "checkbox") e.checked = !!o[k]; else e.value = o[k]; }
+}
+const opts = () => ({ ctx: +optEls.ctx.value || 0, topK: +optEls.topk.value || 64, topP: +optEls.topp.value || 0.95,
+  comp: optEls.comp.checked, thr: Math.min(95, Math.max(40, +optEls.thr.value || 80)) / 100, system: optEls.sys.value.trim() });
+for (const e of Object.values(optEls)) e.addEventListener("change", () => { saveOpts(); updateOptHint(); updateCtx(); });
+function updateOptHint() {
+  const want = opts().ctx, h = $("o-hint");
+  h.textContent = ready && want && want !== ctxMax ? `Le modèle est chargé avec un contexte de ${ctxMax} tokens : rechargez-le pour appliquer ${want}.`
+    : "Un contexte plus grand garde plus d'historique mais demande plus de mémoire (cache KV). Le prompt système et l'échantillonnage s'appliquent au prochain message.";
+}
+
+
+// ---------- Contexte : utilisé, restant, compression ----------
+let ctxMax = 0, ctxUsed = 0, ctxExact = false, compressing = false, pendingSend = null;
+const estTok = (t) => Math.ceil(t.length / 3.2) + 4; // estimation grossière (≈ 3,2 caractères par token en français)
+function historyTokens() { return history.reduce((n, h) => n + estTok(h.content.map((c) => c.text || "").join(" ")), opts().system ? estTok(opts().system) : 0); }
+function updateCtx() {
+  const m = $("ctxmeter");
+  if (!ready || !ctxMax) { m.hidden = true; return; }
+  m.hidden = false;
+  const used = ctxExact ? ctxUsed : historyTokens(), o = opts(), thr = Math.round(ctxMax * o.thr);
+  const left = Math.max(0, ctxMax - used), p = Math.min(1, used / ctxMax);
+  const fill = m.querySelector(".ctxfill"); fill.style.width = (100 * p).toFixed(1) + "%";
+  fill.className = "ctxfill" + (used >= thr ? " high" : p > o.thr * 0.75 ? " mid" : "");
+  m.querySelector(".ctxthr").style.left = (100 * o.thr).toFixed(1) + "%";
+  const fmt = (n) => n.toLocaleString("fr-FR");
+  const k = (n) => n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(".", ",") + "k" : String(n);
+  $("ctxtext").textContent = `${ctxExact ? "" : "~"}${k(used)} / ${k(ctxMax)}`;
+  m.title = `Contexte : ${ctxExact ? "" : "~"}${fmt(used)} / ${fmt(ctxMax)} tokens · ${fmt(left)} restants · ` +
+    (o.comp ? (used >= thr ? "compression au prochain message" : `compression dans ~${fmt(thr - used)} tokens (seuil ${Math.round(o.thr * 100)} %)`) : "compression auto désactivée");
+  $("compress").disabled = busy || history.length < 2;
+}
+function addSys(text, store) { const d = addMsg("sys"); d.append(icon("compress", "sm"), text); scroll(); if (store) convPush({ role: "sys", text }); return d; }
+
+function compress(then) {
+  if (busy || history.length < 2) return then?.();
+  const keep = history.length >= 4 ? 2 : 0; // on garde le dernier échange tel quel
+  const old = history.slice(0, history.length - keep), tail = history.slice(history.length - keep);
+  const transcript = old.map((h) => (h.role === "user" ? "Utilisateur : " : "Assistant : ") + h.content.map((c) => c.text || "").join(" ")).join("\n");
+  const before = ctxExact ? ctxUsed : historyTokens();
+  compressing = true; busy = true; refresh(); startPhase("Compression du contexte (résumé des anciens échanges)");
+  pendingSend = then || null;
+  worker.postMessage({ type: "summarize", transcript, maxTokens: 300 });
+  compress._finish = (summary) => {
+    history = [{ role: "user", content: [{ type: "text", text: "Résumé de notre conversation jusqu'ici :\n" + summary }] },
+      { role: "assistant", content: [{ type: "text", text: "D'accord, je garde ce contexte en tête." }] }, ...tail];
+    ctxExact = false;
+    addSys(`Contexte compressé : ~${before.toLocaleString("fr-FR")} → ~${historyTokens().toLocaleString("fr-FR")} tokens (${old.length} messages résumés)`, true);
+  };
+}
+$("compress").onclick = () => compress();
+
+// ---------- Conversations (enregistrées sur l'appareil) ----------
+// Chaque conversation garde : les messages affichés (msgs) et l'historique envoyé au modèle (hist),
+// qui peut différer après une compression (résumé à la place des anciens échanges).
+const CONV_KEY = "gemma4-conversations-v1";
+let convs = [], curId = null, botMetaLast = "";
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+function convLoad() { try { convs = JSON.parse(localStorage.getItem(CONV_KEY)) || []; } catch { convs = []; } }
+function convSave() {
+  const c = cur();
+  if (c) { c.hist = history.map((h) => ({ role: h.role, text: h.content.map((x) => x.text || "").join(" ") })); c.updated = Date.now(); }
+  for (let tries = 0; tries < 20; tries++) {
+    try { localStorage.setItem(CONV_KEY, JSON.stringify(convs)); break; }
+    catch { // stockage plein : on retire les aperçus d'images des plus anciennes conversations
+      const victim = [...convs].reverse().find((x) => x.msgs.some((m) => m.img));
+      if (!victim) break; victim.msgs.forEach((m) => delete m.img);
+    }
+  }
+  renderConvList();
+}
+const cur = () => convs.find((c) => c.id === curId);
+function convPush(m) {
+  let c = cur();
+  if (!c) { c = { id: uid(), title: "", updated: Date.now(), msgs: [], hist: [] }; convs.unshift(c); curId = c.id; }
+  c.msgs.push(m);
+  if (!c.title && m.role === "user") { c.title = (m.text || "Image").replace(/\s+/g, " ").slice(0, 48); $("convtitle").textContent = c.title; }
+  convSave(); return m;
+}
+function convAddBot(text, thinking, meta) { convPush({ role: "assistant", text, thinking: thinking || undefined, meta }); }
+async function thumbnail(file) {
+  const bmp = await createImageBitmap(file), k = Math.min(1, 320 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height); bmp.close?.();
+  return c.toDataURL("image/jpeg", 0.7);
+}
+function showEmpty() {
+  const e = document.createElement("div"); e.id = "empty";
+  e.innerHTML = `<div class="logo"><span class="ms">auto_awesome</span></div><h2>Bonjour</h2><p>${ready ? "Posez une question ou envoyez une photo." : "Gemma 4 tourne sur cet appareil. Rien n'en sort."}</p>` +
+    (ready ? `<div class="suggest"></div>` : `<button id="start" class="primary"><span class="ms">play_arrow</span>Démarrer</button>`);
+  els.chat.appendChild(e);
+  $("start")?.addEventListener("click", () => els.load.click());
+  const sg = e.querySelector(".suggest");
+  if (sg) for (const q of ["Explique-moi un concept simplement", "Aide-moi à écrire un message", "Idées de recettes rapides"]) {
+    const b = document.createElement("button"); b.textContent = q; b.onclick = () => { els.input.value = q; send(); }; sg.appendChild(b);
+  }
+}
+function renderChat() {
+  els.chat.replaceChildren(); botEl = null;
+  const c = cur();
+  $("convtitle").textContent = c?.title || "Nouvelle conversation";
+  if (!c || !c.msgs.length) { showEmpty(); return; }
+  for (const m of c.msgs) {
+    if (m.role === "sys") { const d = addMsg("sys"); d.append(icon("compress", "sm"), m.text); continue; }
+    if (m.role === "user") {
+      const d = addMsg("user");
+      if (m.img) { const im = document.createElement("img"); im.src = m.img; d.appendChild(im); }
+      d.appendChild(document.createTextNode(m.text || "")); continue;
+    }
+    const d = addMsg("bot"); d.innerHTML = '<div class="body"></div><div class="meta"></div>';
+    if (m.thinking) { const det = document.createElement("details"); det.className = "think"; det.innerHTML = "<summary>Réflexion</summary><div></div>"; det.querySelector("div").textContent = m.thinking; d.prepend(det); }
+    d.querySelector(".body").innerHTML = md(m.text || ""); setMeta(d.querySelector(".meta"), m.meta || "");
+  }
+  scroll();
+}
+function openConv(id) {
+  if (busy) return;
+  curId = id; const c = cur();
+  history = (c?.hist || []).map((h) => ({ role: h.role, content: [{ type: "text", text: h.text }] }));
+  ctxUsed = 0; ctxExact = false; clearImage(); renderChat(); renderConvList(); updateCtx(); refresh(); closeSheets();
+  try { localStorage.setItem("gemma4-current", id || ""); } catch {}
+  primeHistory();
+}
+// Recharge l'historique de la conversation ouverte dans le modèle (si un modèle est chargé).
+function primeHistory() {
+  if (!ready || !worker || busy || !history.length) return;
+  const o = opts();
+  busy = true; refresh(); setStatus("Reprise de la conversation…"); els.bar.style.display = "block"; els.bar.classList.add("busy");
+  worker.postMessage({ type: "prime", messages: history.map((h) => ({ role: h.role, content: h.content.filter((c) => c.type === "text") })),
+    maxTokens: +els.maxtok.value || 1024, temperature: Math.max(0, +els.temp.value || 0), thinking: els.think.checked,
+    system: o.system, topK: o.topK, topP: o.topP, convId: curId });
+}
+function newConv() { if (busy) return; curId = null; history = []; openConv(null); }
+function deleteConv(id) {
+  if (busy) return;
+  convs = convs.filter((c) => c.id !== id); convSave();
+  if (id === curId) newConv();
+}
+function renderConvList() {
+  const l = $("convlist"); if (!l) return; l.replaceChildren();
+  if (!convs.length) { const p = document.createElement("div"); p.className = "hint"; p.textContent = "Aucune conversation pour l'instant."; l.appendChild(p); return; }
+  for (const c of [...convs].sort((a, b) => b.updated - a.updated)) {
+    const row = document.createElement("div"); row.className = "conv" + (c.id === curId ? " cur" : "");
+    const t = document.createElement("div"); t.className = "t";
+    const title = document.createElement("div"); title.textContent = c.title || "Nouvelle conversation";
+    const sub = document.createElement("small");
+    sub.textContent = `${c.msgs.filter((m) => m.role !== "sys").length} messages · ${new Date(c.updated).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })} ${new Date(c.updated).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`;
+    t.append(title, sub);
+    const del = document.createElement("button"); del.className = "icon"; del.append(icon("delete")); del.title = "Supprimer"; del.setAttribute("aria-label", "Supprimer la conversation");
+    del.onclick = (e) => { e.stopPropagation(); deleteConv(c.id); };
+    row.onclick = () => openConv(c.id);
+    row.append(icon("chat_bubble"), t, del); l.appendChild(row);
+  }
+}
+// Tiroirs
+function openSheet(id) { closeSheets(); $(id).classList.add("open"); $("scrim").hidden = false; if (id === "settings") { updateStore(); updateOptHint(); } }
+function closeSheets() { for (const id of ["drawer", "settings"]) $(id).classList.remove("open"); $("scrim").hidden = true; }
+$("menu-btn").onclick = () => openSheet("drawer");
+$("settings-btn").onclick = $("titlebox").onclick = () => openSheet("settings");
+$("scrim").onclick = closeSheets;
+document.querySelectorAll("[data-close]").forEach((b) => (b.onclick = closeSheets));
+addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheets(); });
+$("newconv").onclick = $("newconv-top").onclick = () => newConv();
+
+// ---------- Envoi ----------
+function send() {
+  const text = els.input.value.trim();
+  if (!ready || busy || (!text && !pendingImage)) return;
+  const o = opts();
+  // Compression automatique si le prochain échange dépasserait le seuil.
+  const need = (ctxExact ? ctxUsed : historyTokens()) + estTok(text) + Math.min(+els.maxtok.value || 1024, 512);
+  if (o.comp && ctxMax && need > ctxMax * o.thr && history.length >= 2) return compress(() => send());
+  const u = addMsg("user");
+  const content = [];
+  if (pendingImage) {
+    const im = document.createElement("img"); im.src = blobUrl(pendingImage); u.appendChild(im);
+    content.push({ type: "image" });
+  }
+  u.appendChild(document.createTextNode(text));
+  content.push({ type: "text", text: text || "Décris cette image." });
+  // Les images des tours précédents ne sont pas renvoyées : on ne garde que le texte.
+  const msgs = history.map((h) => ({ role: h.role, content: h.content.filter((c) => c.type === "text") }));
+  msgs.push({ role: "user", content });
+  history.push({ role: "user", content: [{ type: "text", text: text || "Décris cette image." }] });
+  const um = convPush({ role: "user", text });
+  if (pendingImage) thumbnail(pendingImage).then((d) => { um.img = d; convSave(); }).catch(() => {});
+
+  botEl = addMsg("bot");
+  botEl.innerHTML = '<div class="body cursor"></div><div class="meta"></div>';
+  busy = true; refresh(); setStatus("Génération…");
+  // Ne pas demander plus de tokens qu'il n'en reste dans le contexte.
+  const room = ctxMax ? Math.max(64, ctxMax - (ctxExact ? ctxUsed : historyTokens()) - estTok(text) - 16) : Infinity;
+  worker.postMessage({ type: "generate", messages: msgs, image: pendingImage, maxTokens: Math.min(+els.maxtok.value || 1024, room),
+    temperature: Math.max(0, +els.temp.value || 0), thinking: els.think.checked, system: o.system, topK: o.topK, topP: o.topP, convId: curId });
+  els.input.value = ""; autosize(); clearImage(); scroll();
+}
+
+els.send.onclick = () => (busy && ready ? worker.postMessage({ type: "stop" }) : send());
+// Sur écran tactile, « Entrée » fait un retour à la ligne ; on envoie avec le bouton.
+els.input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !matchMedia("(pointer: coarse)").matches) { e.preventDefault(); send(); } });
+function autosize() { els.input.style.height = "auto"; els.input.style.height = Math.min(200, els.input.scrollHeight) + "px"; }
+els.input.addEventListener("input", autosize);
+
+els.imgbtn.onclick = () => els.imgfile.click();
+els.imgfile.onchange = () => { const f = els.imgfile.files[0]; if (f) setImage(f); els.imgfile.value = ""; };
+els.input.addEventListener("paste", (e) => { const f = [...e.clipboardData.files].find((f) => f.type.startsWith("image/")); if (f) { e.preventDefault(); setImage(f); } });
+// Les URL blob: des aperçus sont libérées dès qu'elles ne servent plus.
+const objectUrls = [];
+function blobUrl(f) { const u = URL.createObjectURL(f); objectUrls.push(u); return u; }
+function freeObjectUrls() { while (objectUrls.length) URL.revokeObjectURL(objectUrls.pop()); }
+function setImage(f) { if (textOnly) return; pendingImage = f; const chip = els.imgchip.querySelector("img"); if (chip.src.startsWith("blob:")) URL.revokeObjectURL(chip.src); chip.src = URL.createObjectURL(f); els.imgchip.querySelector("span").textContent = f.name || "image collée"; els.imgchip.style.display = "flex"; }
+function clearImage() { pendingImage = null; els.imgchip.style.display = "none"; }
+els.imgdel.onclick = clearImage;
+// Glisser-déposer une image n'importe où sur la conversation.
+addEventListener("dragover", (e) => { if ([...e.dataTransfer.items].some((i) => i.type.startsWith("image/"))) { e.preventDefault(); document.body.classList.add("drag"); } });
+addEventListener("dragleave", (e) => { if (!e.relatedTarget) document.body.classList.remove("drag"); });
+addEventListener("drop", (e) => { document.body.classList.remove("drag"); const f = [...e.dataTransfer.files].find((x) => x.type.startsWith("image/")); if (f) { e.preventDefault(); setImage(f); } });
+
+function refresh() {
+  const genRunning = busy && ready;
+  els.input.disabled = !ready;
+  const narrow = matchMedia("(max-width: 700px)").matches;
+  els.input.placeholder = ready ? "Message" : "Démarrez le modèle pour discuter";
+  els.send.disabled = !ready;
+  els.send.replaceChildren(icon(genRunning ? "stop" : "arrow_upward", genRunning ? "fill" : ""));
+  els.send.title = genRunning ? "Arrêter" : "Envoyer";
+  els.load.disabled = busy;
+  els.imgbtn.disabled = !ready || textOnly;
+  els.imgbtn.title = textOnly ? (caps.mobile || caps.lite ? "Images désactivées sur mobile pour économiser la mémoire" : "Images indisponibles avec ce moteur (mode CPU : limite mémoire WASM de 4 Go)") : "Photo ou image";
+  $("start") && ($("start").disabled = busy);
+  for (const k of ["model", "hw", "engine", "dtype"]) els[k].disabled = busy;
+  if ($("compress")) $("compress").disabled = busy || history.length < 2;
+  if (!busy && caps.os) { const c = resolveConfig(); els.dtype.disabled = !c || c.engine === "litert"; }
+}
+
+// Libérer le modèle quand on quitte ou recharge la page : sinon Chrome garde l'ancienne page
+// (cache « précédent / suivant ») avec son worker et plusieurs Go de mémoire — ce qui faisait
+// planter le chargement suivant sur téléphone.
+function releaseModel() { try { worker?.terminate(); } catch {} worker = null; ready = false; freeObjectUrls(); }
+addEventListener("pagehide", releaseModel);
+addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
+
+
+loadOpts();
+convLoad();
+{ let last = null; try { last = localStorage.getItem("gemma4-current"); } catch {} openConv(convs.some((c) => c.id === last) ? last : null); }
+refresh();
+detect().then(async () => { checkPreviousCrash(); await refreshSys(); updateChoices(); refresh(); });
+</script>
+</body>
+</html>
