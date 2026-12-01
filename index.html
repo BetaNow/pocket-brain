@@ -288,7 +288,7 @@ body.drag main { outline: 3px dashed var(--primary); outline-offset: -10px; bord
         <div class="ctl">Température <input id="temp" type="number" min="0" max="2" step="0.1" value="1.0"></div>
       </div>
       <label class="chk">Réflexion avant de répondre <input id="think" type="checkbox"></label>
-      <label class="chk" title="Micro et fichiers audio (Gemma 4 E2B / E4B). Ajoute l'encodeur audio au modèle : un peu plus de mémoire.">Audio (micro et fichiers) <input id="o-audio" type="checkbox"></label>
+      <label class="chk" title="Micro et fichiers audio (Gemma 4 E2B / E4B). Ajoute l'encodeur audio au modèle : un peu plus de mémoire."><span>Audio (micro et fichiers)<br><small class="hint" id="o-audio-hint"></small></span> <input id="o-audio" type="checkbox"></label>
       <div id="opts" style="display:flex;flex-direction:column;gap:12px">
         <div class="ctl">Prompt système <textarea id="o-sys" rows="2" placeholder="Ex. : Tu es un assistant concis."></textarea></div>
         <div class="grid2">
@@ -613,6 +613,8 @@ async function loadLitert({ litert, mobile, lite, ctxOverride, ctxOpt, audio }) 
   if (withAudio) { base.audioBackend = B.CPU; post({ type: "log", text: "encodeur audio activé (CPU)" }); }
   try {
     if (!litert.vision) throw new Error("modèle sans images");
+    // Mobile : images + audio ensemble dépassent la mémoire d'un téléphone de 8 Go (testé) → l'audio passe avant.
+    if (mobile && withAudio) throw new Error("mobile : audio activé, images désactivées pour la mémoire");
     // Mode économe (mobiles) : pas d'encodeur d'images, il occupe plusieurs centaines de Mo en plus.
     if (lite || (mobile && !self.FORCE_VISION)) throw new Error("mobile / mode économe : images désactivées");
     // Encodeur vision sur CPU : l'option GPU échoue actuellement (mapAsync) avec Gemma 4.
@@ -1959,6 +1961,7 @@ detect().then(async () => {
   let saved = null; try { saved = JSON.parse(localStorage.getItem(OPT_KEY))?.model; } catch {}
   if (!saved && (caps.os === "iOS" || caps.os === "iPadOS")) els.model.value = "Q06";
   if (!saved) $("o-audio").checked = !caps.mobile;
+  if (caps.mobile) $("o-audio-hint").textContent = "Sur mobile, désactive les images (mémoire)";
   caps.lite = $("o-lite").checked;
   checkPreviousCrash(); await refreshSys(); updateChoices(); refresh(); });
 </script>
