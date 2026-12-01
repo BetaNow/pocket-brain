@@ -186,6 +186,9 @@ body.drag main { outline: 3px dashed var(--primary); outline-offset: -10px; bord
 #cachepanel button { padding: 6px 12px; }
 .tips div { background: var(--surface-high); border-radius: 12px; padding: 10px 12px; font-size: 12.5px; color: var(--on-surface-variant); }
 .hint { font-size: 12px; color: var(--on-surface-variant); }
+details.risks summary { cursor: pointer; font-size: 14px; color: var(--primary); font-weight: 500; }
+details.risks ul { margin: 8px 0; padding-left: 18px; font-size: 13px; color: var(--on-surface-variant); display: flex; flex-direction: column; gap: 6px; }
+details.risks b { color: var(--on-surface); font-weight: 500; }
 #load { width: 100%; }
 .chiprow { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .hwc { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--surface-high); }
@@ -310,6 +313,35 @@ body.drag main { outline: 3px dashed var(--primary); outline-offset: -10px; bord
       </div>
       <label class="chk">Compression automatique <input id="o-comp" type="checkbox" checked></label>
       <div class="hint" id="o-hint"></div>
+    </div>
+    <div class="card">
+      <h3><span class="ms">build</span>Avancé</h3>
+      <div class="grid2">
+        <div class="ctl">Images
+          <select id="o-vision"><option value="auto">Auto</option><option value="on">Toujours</option><option value="off">Jamais</option></select>
+        </div>
+        <div class="ctl">Repli transformers.js
+          <select id="o-fallback"><option value="auto">Auto (PC seulement)</option><option value="on">Toujours</option><option value="off">Jamais</option></select>
+        </div>
+      </div>
+      <div class="ctl">Correctif shaders GPU Qualcomm (Adreno)
+        <select id="o-wgsl"><option value="auto">Auto (GPU Qualcomm)</option><option value="1">Toujours</option><option value="0">Jamais</option></select>
+      </div>
+      <label class="chk">Autoriser les combinaisons déconseillées <input id="o-unsafe" type="checkbox"></label>
+      <details class="risks"><summary>Combinaisons qui peuvent planter</summary>
+        <ul>
+          <li><b>Téléphone 8 Go : images + audio ensemble</b> → l'onglet est coupé pendant l'encodage de l'audio.</li>
+          <li><b>Gemma 4 E4B, 12B, Qwen3.5 4B, LFM3 sur téléphone</b> → mémoire insuffisante, onglet coupé au chargement ou à la première réponse.</li>
+          <li><b>Gemma 4 E2B sur iPhone</b> → dépasse la mémoire qu'iOS accorde à un onglet.</li>
+          <li><b>transformers.js sur téléphone</b> (repli « Toujours ») → garde le modèle en mémoire JavaScript, onglet coupé.</li>
+          <li><b>LiteRT-LM sur CPU avec Gemma 4</b> → le moteur s'arrête (bug LiteRT-LM). Qwen3 0.6B fonctionne.</li>
+          <li><b>CPU (WASM) avec Gemma 4 E4B</b> → dépasse la limite de 4 Go de WebAssembly. E2B fonctionne mais lentement (~1 tok/s).</li>
+          <li><b>Correctif Qualcomm « Jamais » sur Adreno 6xx</b> → les réponses sortent vides.</li>
+          <li><b>Contexte 16k ou 32k sur téléphone</b> → le cache du modèle grossit, risque de manque de mémoire.</li>
+          <li><b>NPU sous Linux</b> → ne plante pas, mais calcule sur le CPU (lent).</li>
+        </ul>
+        <div class="hint">Après un plantage, la page passe en mode économe et le signale ; vous pouvez l'annuler.</div>
+      </details>
     </div>
     <div class="card">
       <h3><span class="ms">devices</span>Appareil</h3>
@@ -609,14 +641,15 @@ async function loadLitert({ litert, mobile, lite, ctxOverride, ctxOpt, audio }) 
   lCtx = ctx;
   const base = { model: blob, backend: be, benchmarkEnabled: true, mainExecutorSettings: { maxNumTokens: ctx } };
   // Encodeur audio (Gemma 4 E2B / E4B) sur CPU, si demandé.
-  const withAudio = !!(audio && litert.audio && !lite);
+  const withAudio = !!(audio && litert.audio && (!lite || self.UNSAFE));
   if (withAudio) { base.audioBackend = B.CPU; post({ type: "log", text: "encodeur audio activé (CPU)" }); }
   try {
     if (!litert.vision) throw new Error("modèle sans images");
     // Mobile : images + audio ensemble dépassent la mémoire d'un téléphone de 8 Go (testé) → l'audio passe avant.
-    if (mobile && withAudio) throw new Error("mobile : audio activé, images désactivées pour la mémoire");
+    if (self.VISION_MODE === "off") throw new Error("images désactivées dans les réglages");
+    if (self.VISION_MODE !== "on" && mobile && withAudio) throw new Error("mobile : audio activé, images désactivées pour la mémoire");
     // Mode économe (mobiles) : pas d'encodeur d'images, il occupe plusieurs centaines de Mo en plus.
-    if (lite || (mobile && !self.FORCE_VISION)) throw new Error("mobile / mode économe : images désactivées");
+    if (self.VISION_MODE !== "on" && (lite || (mobile && !self.FORCE_VISION))) throw new Error("mobile / mode économe : images désactivées");
     // Encodeur vision sur CPU : l'option GPU échoue actuellement (mapAsync) avec Gemma 4.
     post({ type: "log", text: `création du moteur avec images (contexte ${ctx}, encodeur vision sur CPU)…` });
     lEngine = await L.Engine.create({ ...base, visionBackend: B.CPU, mainExecutorSettings: { maxNumTokens: ctx, maxNumImages: nImg } });
@@ -895,7 +928,7 @@ function forceGpu(power) {
 self.onmessage = async ({ data }) => {
   if (data.debug) self.DEBUG = true;
   if (data.srcMode) self.SRC_MODE = data.srcMode;
-  if (data.type === "load") { self.MOBILE = !!data.mobile; self.FORCE_VISION = !!data.forceVision; }
+  if (data.type === "load") { self.MOBILE = !!data.mobile; self.FORCE_VISION = !!data.forceVision; self.VISION_MODE = data.visionMode || "auto"; self.UNSAFE = !!data.unsafe; }
   if (data.type === "load") { wgslFix = data.wgslFix || "auto"; installWgslFix(); forceGpu(data.power); }
   try {
     if (data.type === "load") await (data.engine === "litert" ? loadLitert(data) : load(data));
@@ -1030,7 +1063,7 @@ async function detect() {
   if (caps.mobile) {
     const e4b = [...els.model.options].find((o) => o.value === "E4B");
     e4b.textContent += " — lourd pour un mobile";
-    for (const o of els.model.options) if (MODELS[o.value]?.pcOnly) o.disabled = true;
+    lockModels();
   }
   caps.npuWhy = !npuRealOS ? `non supporté sous ${caps.os}` : !caps.webnn ? "WebNN désactivé" : "pas de NPU détecté";
   updateChoices();
@@ -1119,20 +1152,26 @@ function hwLabel(h) {
 function hwAvail(h) {
   if (h === "dgpu") return caps.webgpu ? { ok: true } : { ok: false, why: "WebGPU absent" };
   if (h === "igpu") return caps.igpu ? { ok: true } : { ok: false, why: caps.webgpu ? "un seul GPU" : "WebGPU absent" };
-  if (h === "cpu") return isApple() ? { ok: false, why: "mémoire insuffisante sur iOS" } : { ok: true };
-  return caps.npu ? { ok: true } : { ok: false, why: caps.npuWhy || "indisponible" };
+  const unsafe = $("o-unsafe")?.checked;
+  if (h === "cpu") return isApple() ? (unsafe ? { ok: true, warn: "mémoire insuffisante sur iOS" } : { ok: false, why: "mémoire insuffisante sur iOS" }) : { ok: true };
+  if (caps.npu) return { ok: true };
+  if (unsafe && caps.nn?.npu) return { ok: true, warn: caps.npuWhy + " (calcul sur CPU)" };
+  return { ok: false, why: caps.npuWhy || "indisponible" };
 }
 function combo(engine, hw) {
   const a = hwAvail(hw);
   if (!a.ok) return a;
-  if (MODELS[els.model.value].pcOnly && caps.mobile) return { ok: false, why: "trop lourd pour un mobile" };
+  // « Déconseillé » : bloqué par défaut, autorisé (avec avertissement) si l'utilisateur le demande.
+  const unsafe = $("o-unsafe")?.checked, risky = (why) => unsafe ? { ok: true, warn: why } : { ok: false, why };
   if (engine === "tjs" && !MODELS[els.model.value].tjs) return { ok: false, why: "pas d'export transformers.js de ce modèle" };
+  if (engine === "litert" && hw === "npu") return { ok: false, why: "pas de NPU dans LiteRT-LM web" };
+  if (MODELS[els.model.value].pcOnly && caps.mobile) return risky("trop lourd pour un mobile");
   if (engine === "litert") {
-    if (hw === "cpu" && !MODELS[els.model.value].litertCpu) return { ok: false, why: "LiteRT-LM plante sur CPU avec Gemma 4" };
-    if (hw === "npu") return { ok: false, why: "pas de NPU dans LiteRT-LM web" };
-    if (caps.litertBroken) return { ok: false, why: "a échoué sur cet appareil" };
+    if (hw === "cpu" && !MODELS[els.model.value].litertCpu) return risky("LiteRT-LM plante sur CPU avec Gemma 4");
+    if (caps.litertBroken) return risky("a échoué sur cet appareil");
   }
-  return { ok: true };
+  if (engine === "tjs" && caps.mobile) { const r = { ok: true, warn: "garde le modèle en mémoire, risque de plantage sur mobile" }; return a.warn ? { ok: true, warn: a.warn } : r; }
+  return a.warn ? { ok: true, warn: a.warn } : { ok: true };
 }
 
 // Vitesses mesurées (tok/s), mémorisées par appareil : « Auto » s'en sert dès qu'elles existent.
@@ -1190,7 +1229,8 @@ function updateChoices() {
     const why = hwAvail(o.value).ok ? combo(engs[0], o.value).why : hwAvail(o.value).why;
     o.disabled = ok.length === 0;
     const best = ok.map((e) => estimate(e, o.value)).sort((x, y) => y.tps - x.tps)[0];
-    o.textContent = hwLabel(o.value) + (o.disabled ? ` — ${why}` : `  ${fmtTps(best)}${o.value === "npu" ? " · expérimental" : ""}`);
+    const w = engs.map((e) => combo(e, o.value)).find((c) => c.ok && c.warn)?.warn;
+    o.textContent = hwLabel(o.value) + (o.disabled ? ` — ${why}` : `  ${fmtTps(best)}${o.value === "npu" ? " · expérimental" : ""}${w && ok.every((e) => combo(e, o.value).warn) ? " ⚠ " + w : ""}`);
   }
   for (const o of els.engine.options) {
     if (o.value === "auto") continue;
@@ -1198,7 +1238,8 @@ function updateChoices() {
     const ok = hws.filter((h) => combo(o.value, h).ok);
     o.disabled = ok.length === 0;
     const base = o.value === "litert" ? "LiteRT-LM (Google)" : "transformers.js (ONNX)";
-    o.textContent = base + (o.disabled ? ` — ${combo(o.value, hws[0]).why}` : "");
+    const w = ok.length && ok.every((h) => combo(o.value, h).warn) ? combo(o.value, ok[0]).warn : "";
+    o.textContent = base + (o.disabled ? ` — ${combo(o.value, hws[0]).why}` : w ? ` ⚠ ${w}` : "");
   }
   // Un choix devenu impossible repasse en Auto.
   if (els.hw.selectedOptions[0]?.disabled) els.hw.value = "auto";
@@ -1388,7 +1429,7 @@ function startLoad(cfg) {
   try { localStorage.setItem(CRASH_KEY, JSON.stringify({ engine: cfg.engine, hw: cfg.hw, model: cfg.model, t: Date.now() })); } catch {}
   const lite = !!caps.lite;
   memBefore = sys;
-  worker.postMessage({ type: "load", audio: $("o-audio").checked, forceVision: q.get("vision") === "1" || (caps.mobile && !caps.lite && (navigator.deviceMemory || 0) >= 8 && q.get("vision") !== "0" && mobileVisionOk()), ctxOpt: opts().ctx, wgslFix: q.get("fix") || "auto", srcMode: q.get("src") || "", ctxOverride: +q.get("ctx") || 0, litert: cfg.litert, lite, power: cfg.power, engine: cfg.engine, modelKey: cfg.model, device: cfg.device, dtype: cfg.dtype, mobile: !!caps.mobile,
+  worker.postMessage({ type: "load", visionMode: q.get("vision") === "1" ? "on" : $("o-vision").value, unsafe: $("o-unsafe").checked, audio: $("o-audio").checked, forceVision: q.get("vision") === "1" || (caps.mobile && !caps.lite && (navigator.deviceMemory || 0) >= 8 && q.get("vision") !== "0" && mobileVisionOk()), ctxOpt: opts().ctx, wgslFix: q.get("fix") || $("o-wgsl").value, srcMode: q.get("src") || "", ctxOverride: +q.get("ctx") || 0, litert: cfg.litert, lite, power: cfg.power, engine: cfg.engine, modelKey: cfg.model, device: cfg.device, dtype: cfg.dtype, mobile: !!caps.mobile,
     threads: +q.get("threads") || 0, debug: q.has("debug") });
   loadedCfg = cfg;
   els.load.dataset.cfg = `${MODELS[cfg.model].name} · ${cfgLabel(cfg)}${cfg.engine === "tjs" ? " · " + cfg.dtype : ""}`;
@@ -1404,6 +1445,15 @@ function snack(text, action, onAction) {
   if (action) { const b = document.createElement("button"); b.textContent = action; b.onclick = () => { el.classList.remove("show"); onAction(); }; el.appendChild(b); }
   el.classList.add("show"); clearTimeout(snackTimer); snackTimer = setTimeout(() => el.classList.remove("show"), 7000);
 }
+function lockModels() {
+  if (!caps.mobile) return;
+  for (const o of els.model.options) if (MODELS[o.value]?.pcOnly) {
+    o.dataset.label ??= o.textContent;
+    o.disabled = !$("o-unsafe").checked;
+    o.textContent = o.dataset.label + ($("o-unsafe").checked ? " ⚠ risque de plantage" : "");
+  }
+}
+$("o-unsafe").addEventListener("change", () => { lockModels(); updateChoices(); refresh(); });
 function setLite(on) { caps.lite = !!on; $("o-lite").checked = !!on; saveOpts(); updateChoices(); refresh(); }
 $("o-lite").addEventListener("change", () => { caps.lite = $("o-lite").checked; updateChoices(); refresh();
   if (ready) $("o-hint").textContent = "Mode économe : rechargez le modèle pour l'appliquer."; });
@@ -1490,7 +1540,8 @@ function onWorker({ data: m }) {
       clearCrashFlag();
       if (compressing) { compressing = false; pendingSend = null; stopPhase(); addSys("Compression impossible : " + m.text); }
       // Repli vers transformers.js : pas sur mobile, où il garde les fichiers en mémoire et fait tuer l'onglet.
-      if (!ready && loadedCfg?.engine === "litert" && els.engine.value === "auto" && !fallbackTried && !caps.mobile) {
+      const fb = $("o-fallback").value;
+      if (!ready && loadedCfg?.engine === "litert" && els.engine.value === "auto" && !fallbackTried && (fb === "on" || (fb === "auto" && !caps.mobile))) {
         fallbackTried = true;
         caps.litertBroken = true; litertErr = m.text;
         console.warn("LiteRT-LM a échoué, repli sur transformers.js :", m.text);
@@ -1634,7 +1685,7 @@ function renderBot(raw, meta, done) {
 // ---------- Options (mémorisées sur l'appareil) ----------
 const OPT_KEY = "gemma4-options-v1";
 const optEls = { ctx: $("o-ctx"), topk: $("o-topk"), topp: $("o-topp"), comp: $("o-comp"), thr: $("o-thr"), sys: $("o-sys"),
-  maxtok: els.maxtok, temp: els.temp, think: els.think, model: els.model, lite: $("o-lite"), audio: $("o-audio") };
+  maxtok: els.maxtok, temp: els.temp, think: els.think, model: els.model, lite: $("o-lite"), audio: $("o-audio"), vision: $("o-vision"), fallback: $("o-fallback"), wgsl: $("o-wgsl"), unsafe: $("o-unsafe") };
 function saveOpts() {
   const o = {}; for (const [k, e] of Object.entries(optEls)) o[k] = e.type === "checkbox" ? e.checked : e.value;
   try { localStorage.setItem(OPT_KEY, JSON.stringify(o)); } catch {}
