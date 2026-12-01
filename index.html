@@ -578,7 +578,9 @@ async function loadLitert({ litert, mobile, lite, ctxOverride, ctxOpt }) {
   const r = await L.resolveModel(litert.uri, { backend: be });
   const src = typeof r.model === "string" ? { url: r.model } : r.model;
   const name = src.url.split("/").pop();
+  post({ type: "log", text: `modèle : ${name} (${src.size ? (src.size / 1e9).toFixed(2) + " Go" : "taille inconnue"}), backend ${litert.backend}` });
   const blob = await cachedBlob(src.url, src.size, (l, t) => post({ type: "progress", loaded: l, total: t || l, file: name }));
+  post({ type: "log", text: `fichier prêt (${(blob.size / 1e9).toFixed(2)} Go, ${blob.constructor.name})` });
   post({ type: "phase", phase: "compile", text: "Compilation des shaders" });
   // Sur mobile, contexte et réserve d'images réduits pour tenir dans la mémoire allouée à un onglet.
   const ctx = ctxOverride || ctxOpt || (lite ? 1024 : mobile ? 2048 : 8192), nImg = mobile ? 1 : 4;
@@ -589,12 +591,16 @@ async function loadLitert({ litert, mobile, lite, ctxOverride, ctxOpt }) {
     // Mode économe (mobiles) : pas d'encodeur d'images, il occupe plusieurs centaines de Mo en plus.
     if (lite || (mobile && !self.FORCE_VISION)) throw new Error("mobile / mode économe : images désactivées");
     // Encodeur vision sur CPU : l'option GPU échoue actuellement (mapAsync) avec Gemma 4.
+    post({ type: "log", text: `création du moteur avec images (contexte ${ctx}, encodeur vision sur CPU)…` });
     lEngine = await L.Engine.create({ ...base, visionBackend: B.CPU, mainExecutorSettings: { maxNumTokens: ctx, maxNumImages: nImg } });
     lVision = true;
+    post({ type: "log", text: "moteur créé (avec images)" });
   } catch (e) {
     post({ type: "log", text: "Vision indisponible : " + e });
+    post({ type: "log", text: `création du moteur sans images (contexte ${ctx})…` });
     lEngine = await L.Engine.create(base);
     lVision = false;
+    post({ type: "log", text: "moteur créé (sans images)" });
   }
   engine = "litert";
   post({ type: "ready", textOnly: !lVision, ctx });
@@ -880,8 +886,14 @@ const els = { model: $("model"), hw: $("hw"), engine: $("engine"), dtype: $("dty
 let worker = null, ready = false, busy = false, textOnly = false, history = [], pendingImage = null, botEl = null;
 
 // Journal des événements (pour le diagnostic) : 200 dernières entrées horodatées.
-const journal = [], T0 = performance.now();
-function jlog(level, text) { journal.push(`${((performance.now() - T0) / 1000).toFixed(1)}s [${level}] ${String(text).slice(0, 2000)}`); if (journal.length > 200) journal.shift(); }
+// Enregistré au fil de l'eau : si l'onglet est tué (iOS, Android), le diagnostic suivant contient la session plantée.
+const JOURNAL_KEY = "gemma4-journal", journal = [], T0 = performance.now();
+let journalPrecedent = null;
+try { journalPrecedent = JSON.parse(localStorage.getItem(JOURNAL_KEY)); } catch {}
+function jlog(level, text) {
+  journal.push(`${((performance.now() - T0) / 1000).toFixed(1)}s [${level}] ${String(text).slice(0, 2000)}`); if (journal.length > 200) journal.shift();
+  try { localStorage.setItem(JOURNAL_KEY, JSON.stringify({ debut: new Date(Date.now() - (performance.now() - T0)).toISOString(), lignes: journal })); } catch {}
+}
 addEventListener("error", (e) => jlog("error", `${e.message} @ ${e.filename}:${e.lineno}`));
 addEventListener("unhandledrejection", (e) => jlog("error", "promesse : " + String(e.reason?.stack || e.reason)));
 function setStatus(text, cls = "") { jlog(cls || "status", text); els.stext.textContent = text; els.status.className = cls; els.status.title = text; if (cls === "ready") renderChips(); }
@@ -941,7 +953,7 @@ async function detectOS() {
   if (os === "macOS" && navigator.maxTouchPoints > 1) os = "iPadOS";
   const browser = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "navigateur";
   const mobile = navigator.userAgentData?.mobile || /Android|iPhone|iPad|iPod/.test(ua) || os === "iPadOS";
-  if (/iPhone|iPad|iPod/.test(ua) || os === "iPadOS") { os = os === "iPadOS" ? "iPadOS" : "iOS"; }
+  if (/iPhone|iPad|iPod/.test(ua) || os === "iPadOS") { os = os === "iPadOS" ? "iPadOS" : "iOS"; const v = ua.match(/OS (\d+)[_.](\d+)(?:[_.](\d+))?/); if (v) ver = v.slice(1).filter(Boolean).join("."); }
   return { os, ver, arch, browser: /iPhone|iPad|iPod/.test(ua) || os === "iPadOS" ? (/CriOS/.test(ua) ? "Chrome (WebKit)" : /FxiOS/.test(ua) ? "Firefox (WebKit)" : "Safari") : browser, mobile };
 }
 
@@ -1482,6 +1494,7 @@ async function diagnostic(err) {
     vitessesMesurees: loadStats(),
     conversations: { nombre: convs.length, messagesConversationOuverte: cur()?.msgs.length || 0 },
     journal,
+    journalSessionPrecedente: journalPrecedent || undefined,
   }, null, 2);
 }
 function addDiagButton(el, err) {
