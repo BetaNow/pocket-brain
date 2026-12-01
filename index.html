@@ -1422,9 +1422,29 @@ function onWorker({ data: m }) {
       busy = false; els.bar.style.display = "none";
       if (botEl) { botEl.querySelector(".body").textContent += "\n[Erreur] " + m.text; botEl = null; history.pop(); }
       setStatus("Erreur : " + (!ready && litertErr ? `LiteRT-LM : ${litertErr} — puis transformers.js : ${m.text}` : m.text) + (ready ? "" : " — essayez un autre modèle ou un autre matériel."), "error");
-      if (!ready) { const l = lighter(loadedCfg?.model); addSys(`Échec du chargement : ${els.status.title.replace(/^Erreur : /, "")}${l ? ` · essayez ${MODELS[l].name}` : ""}`); }
+      { const l = lighter(loadedCfg?.model); const d = addSys(`${ready ? "Erreur" : "Échec du chargement"} : ${els.status.title.replace(/^Erreur : /, "")}${!ready && l ? ` · essayez ${MODELS[l].name}` : ""}`); addDiagButton(d, els.status.title); }
       refresh(); break;
   }
+}
+
+// Diagnostic à copier (pour signaler un problème) : erreur, navigateur, système, GPU, réglages.
+async function diagnostic(err) {
+  let gpu = null;
+  try { const a = await navigator.gpu?.requestAdapter(); if (a) gpu = { vendor: a.info?.vendor, arch: a.info?.architecture, f16: a.features.has("shader-f16"), subgroups: a.features.has("subgroups"), maxBufferMB: Math.round(a.limits.maxBufferSize / 2 ** 20) }; } catch (e) { gpu = "erreur : " + e; }
+  return JSON.stringify({ erreur: err, page: location.href.split("?")[0], date: new Date().toISOString(), ua: navigator.userAgent,
+    os: `${caps.os} ${caps.ver || ""}`.trim(), navigateur: caps.browser, ram: navigator.deviceMemory, coeurs: navigator.hardwareConcurrency,
+    coi: crossOriginIsolated, webgpu: !!navigator.gpu, gpu, webnn: caps.nn, config: loadedCfg && { modele: loadedCfg.model, moteur: loadedCfg.engine, materiel: loadedCfg.hw, precision: loadedCfg.dtype },
+    erreurLiteRT: litertErr || undefined }, null, 2);
+}
+function addDiagButton(el, err) {
+  const b = document.createElement("button"); b.className = "tonal"; b.style.cssText = "padding:2px 10px;font-size:12px;margin-left:6px";
+  b.append(icon("content_copy", "sm"), "Copier le diagnostic");
+  b.onclick = async () => {
+    const t = await diagnostic(err);
+    try { await navigator.clipboard.writeText(t); b.lastChild.textContent = "Copié ✓"; }
+    catch { const ta = document.createElement("textarea"); ta.value = t; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); b.lastChild.textContent = "Copié ✓"; }
+  };
+  el.style.flexWrap = "wrap"; el.appendChild(b);
 }
 
 // ---------- Rendu ----------
