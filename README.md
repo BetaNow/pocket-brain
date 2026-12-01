@@ -1,6 +1,6 @@
-# Gemma de poche
+# Pocket Brain
 
-Une page web qui fait tourner **Gemma 4** (E2B / E4B) — ou Qwen3 0.6B — **entièrement dans le navigateur**,
+Un cerveau de poche : une page web qui fait tourner **Gemma 4** (E2B / E4B) — ou Qwen3 0.6B — **entièrement dans le navigateur**,
 sur le GPU, l'iGPU, le CPU ou le NPU de l'appareil. Rien n'est installé, aucune donnée ne quitte l'appareil :
 seuls les poids du modèle sont téléchargés une fois depuis Hugging Face puis gardés en cache.
 
