@@ -135,6 +135,15 @@ footer { background: var(--surface); padding: 4px 12px; padding-bottom: max(10px
 #compress { padding: 2px 8px; font-size: 12px; border-radius: 8px; height: 24px; }
 #compress .ms { font-size: 16px; }
 .composer { display: flex; gap: 6px; align-items: flex-end; background: var(--surface-high); border-radius: 28px; padding: 4px; }
+#audiochip, #recchip { display: none; align-items: center; gap: 10px; padding: 6px 8px 8px; }
+#audiochip audio { height: 36px; flex: 1; min-width: 0; }
+#audiochip .dur { font-size: 12px; color: var(--on-surface-variant); }
+#audiochip > .ms { color: var(--primary); }
+#recchip { color: var(--error); font-weight: 500; }
+.recdot { width: 12px; height: 12px; border-radius: 50%; background: var(--error); animation: blink 1s steps(2) infinite; }
+#micbtn.rec { background: var(--error-container); color: var(--error); }
+.msg.user .voice { display: flex; align-items: center; gap: 6px; margin: 2px 0 6px; }
+.msg.user .voice audio { height: 34px; max-width: 220px; }
 #imgchip { display: none; align-items: center; gap: 10px; padding: 6px 8px 8px; }
 #imgchip img { height: 64px; width: 64px; object-fit: cover; border-radius: 12px; }
 #imgchip span { font-size: 13px; color: var(--on-surface-variant); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -211,11 +220,14 @@ body.drag main { outline: 3px dashed var(--primary); outline-offset: -10px; bord
 
 <footer><div class="inner">
   <div id="ctxmeter" hidden><div class="ctxbar"><div class="ctxfill"></div><div class="ctxthr"></div></div><span id="ctxtext"></span><button id="compress" title="Résumer les anciens échanges pour libérer du contexte"><span class="ms">compress</span>Compresser</button></div>
+  <div id="audiochip"><span class="ms">graphic_eq</span><audio controls></audio><span class="dur"></span><button class="icon" id="audiodel" title="Retirer l'audio" aria-label="Retirer l'audio"><span class="ms">close</span></button></div>
+  <div id="recchip"><span class="recdot"></span><span id="rectime">0:00</span><span class="hint">Enregistrement… appuyez sur ■ pour terminer</span></div>
   <div id="imgchip"><img alt=""><span></span><button class="icon" id="imgdel" title="Retirer l'image" aria-label="Retirer l'image"><span class="ms">close</span></button></div>
   <div class="composer">
-    <button class="icon" id="imgbtn" title="Photo ou image" aria-label="Joindre une photo ou une image"><span class="ms">add_photo_alternate</span></button>
-    <input id="imgfile" type="file" accept="image/*" hidden>
+    <button class="icon" id="imgbtn" title="Photo, image ou fichier audio" aria-label="Joindre une photo, une image ou un fichier audio"><span class="ms">attach_file</span></button>
+    <input id="imgfile" type="file" accept="image/*,audio/*" hidden>
     <textarea id="input" rows="1" placeholder="Message" disabled></textarea>
+    <button class="icon" id="micbtn" title="Enregistrer un message vocal" aria-label="Enregistrer un message vocal" disabled><span class="ms">mic</span></button>
     <button id="send" class="primary" disabled aria-label="Envoyer"><span class="ms">arrow_upward</span></button>
   </div>
 </div></footer>
@@ -276,6 +288,7 @@ body.drag main { outline: 3px dashed var(--primary); outline-offset: -10px; bord
         <div class="ctl">Température <input id="temp" type="number" min="0" max="2" step="0.1" value="1.0"></div>
       </div>
       <label class="chk">Réflexion avant de répondre <input id="think" type="checkbox"></label>
+      <label class="chk" title="Micro et fichiers audio (Gemma 4 E2B / E4B). Ajoute l'encodeur audio au modèle : un peu plus de mémoire.">Audio (micro et fichiers) <input id="o-audio" type="checkbox"></label>
       <div id="opts" style="display:flex;flex-direction:column;gap:12px">
         <div class="ctl">Prompt système <textarea id="o-sys" rows="2" placeholder="Ex. : Tu es un assistant concis."></textarea></div>
         <div class="grid2">
@@ -576,7 +589,8 @@ async function cachedBlob(url, size, onProgress) {
   return hit.blob();
 }
 
-async function loadLitert({ litert, mobile, lite, ctxOverride, ctxOpt }) {
+let lAudio = false;
+async function loadLitert({ litert, mobile, lite, ctxOverride, ctxOpt, audio }) {
   post({ type: "status", text: "Chargement de LiteRT-LM…" });
   L ??= await import(LITERT_URL);
   // Le worker est un blob: → l'Emscripten de LiteRT ne peut pas déduire où est son .wasm. On le lui indique.
@@ -594,6 +608,9 @@ async function loadLitert({ litert, mobile, lite, ctxOverride, ctxOpt }) {
   const ctx = ctxOverride || ctxOpt || (lite ? 1024 : mobile ? 2048 : 8192), nImg = mobile ? 1 : 4;
   lCtx = ctx;
   const base = { model: blob, backend: be, benchmarkEnabled: true, mainExecutorSettings: { maxNumTokens: ctx } };
+  // Encodeur audio (Gemma 4 E2B / E4B) sur CPU, si demandé.
+  const withAudio = !!(audio && litert.audio && !lite);
+  if (withAudio) { base.audioBackend = B.CPU; post({ type: "log", text: "encodeur audio activé (CPU)" }); }
   try {
     if (!litert.vision) throw new Error("modèle sans images");
     // Mode économe (mobiles) : pas d'encodeur d'images, il occupe plusieurs centaines de Mo en plus.
@@ -606,12 +623,18 @@ async function loadLitert({ litert, mobile, lite, ctxOverride, ctxOpt }) {
   } catch (e) {
     post({ type: "log", text: "Vision indisponible : " + e });
     post({ type: "log", text: `création du moteur sans images (contexte ${ctx})…` });
-    lEngine = await L.Engine.create(base);
+    try { lEngine = await L.Engine.create(base); }
+    catch (e2) {
+      if (!withAudio) throw e2;
+      post({ type: "log", text: "échec avec l'audio, nouvel essai sans : " + e2 });
+      delete base.audioBackend; lEngine = await L.Engine.create(base);
+    }
     lVision = false;
     post({ type: "log", text: "moteur créé (sans images)" });
   }
+  lAudio = base.audioBackend !== undefined;
   engine = "litert";
-  post({ type: "ready", textOnly: !lVision, ctx });
+  post({ type: "ready", textOnly: !lVision, audio: lAudio, ctx });
 }
 
 // Conversation LiteRT (cache KV) liée à une conversation de l'interface : réutilisée tant que
@@ -650,6 +673,7 @@ async function generateLitert(data) {
   await ensureConv(past, data);
   const content = [];
   if (image && lVision) content.push({ type: "image", data: image });
+  if (data.audio && lAudio) content.push({ type: "audio", data: data.audio });
   content.push({ type: "text", text: cur.content.filter((c) => c.type === "text").map((c) => c.text).join("\n") });
   let thought = "", answer = "", nTok = 0, t0 = 0;
   const tStart = performance.now();
@@ -772,7 +796,7 @@ async function load({ modelKey, device, dtype, threads, ctxOpt, mobile }) {
   const wi = await processor(warm, null, null, { add_special_tokens: false });
   await model.generate({ ...wi, max_new_tokens: 1, do_sample: false });
   engine = "tjs";
-  post({ type: "ready", textOnly, ctx: tCtx });
+  post({ type: "ready", textOnly, audio: false, ctx: tCtx });
 }
 
 async function generate({ messages, image, maxTokens, temperature, thinking, system, topK, topP }) {
@@ -1066,9 +1090,9 @@ async function gpuBandwidth(adapter) {
 const ENGINE_LABEL = { litert: "LiteRT-LM", tjs: "transformers.js" };
 // Modèles : fichier LiteRT-LM, export ONNX éventuel, tailles (Go) et cache KV approximatif (Go pour 8k tokens).
 const MODELS = {
-  E2B: { name: "Gemma 4 E2B", litert: { uri: "hf://litert-community/gemma-4-E2B-it-litert-lm", backend: "GPU_ARTISAN", vision: true, size: 2.34 },
+  E2B: { name: "Gemma 4 E2B", litert: { uri: "hf://litert-community/gemma-4-E2B-it-litert-lm", backend: "GPU_ARTISAN", vision: true, audio: true, size: 2.34 },
     tjs: { size: { q4: 3.73, q4f16: 3.21, fp16: 4.1 }, cpu: 3.7 }, kv: 0.2, ple: 1.4 },
-  E4B: { name: "Gemma 4 E4B", litert: { uri: "hf://litert-community/gemma-4-E4B-it-litert-lm", backend: "GPU_ARTISAN", vision: true, size: 3.31 },
+  E4B: { name: "Gemma 4 E4B", litert: { uri: "hf://litert-community/gemma-4-E4B-it-litert-lm", backend: "GPU_ARTISAN", vision: true, audio: true, size: 3.31 },
     tjs: { size: { q4: 5.7, q4f16: 4.9, fp16: 6.5 }, cpu: 5.7 }, kv: 0.35, ple: 1.9 },
   // Version 4 bits : la version 8 bits est décompressée en float32 sur le GPU par LiteRT-LM (2,8 Go de buffers
   // mesurés sur Android pour un fichier de 0,6 Go), ce qui fait planter les téléphones.
@@ -1362,7 +1386,7 @@ function startLoad(cfg) {
   try { localStorage.setItem(CRASH_KEY, JSON.stringify({ engine: cfg.engine, hw: cfg.hw, model: cfg.model, t: Date.now() })); } catch {}
   const lite = !!caps.lite;
   memBefore = sys;
-  worker.postMessage({ type: "load", forceVision: q.get("vision") === "1" || (caps.mobile && !caps.lite && (navigator.deviceMemory || 0) >= 8 && q.get("vision") !== "0" && mobileVisionOk()), ctxOpt: opts().ctx, wgslFix: q.get("fix") || "auto", srcMode: q.get("src") || "", ctxOverride: +q.get("ctx") || 0, litert: cfg.litert, lite, power: cfg.power, engine: cfg.engine, modelKey: cfg.model, device: cfg.device, dtype: cfg.dtype, mobile: !!caps.mobile,
+  worker.postMessage({ type: "load", audio: $("o-audio").checked, forceVision: q.get("vision") === "1" || (caps.mobile && !caps.lite && (navigator.deviceMemory || 0) >= 8 && q.get("vision") !== "0" && mobileVisionOk()), ctxOpt: opts().ctx, wgslFix: q.get("fix") || "auto", srcMode: q.get("src") || "", ctxOverride: +q.get("ctx") || 0, litert: cfg.litert, lite, power: cfg.power, engine: cfg.engine, modelKey: cfg.model, device: cfg.device, dtype: cfg.dtype, mobile: !!caps.mobile,
     threads: +q.get("threads") || 0, debug: q.has("debug") });
   loadedCfg = cfg;
   els.load.dataset.cfg = `${MODELS[cfg.model].name} · ${cfgLabel(cfg)}${cfg.engine === "tjs" ? " · " + cfg.dtype : ""}`;
@@ -1442,7 +1466,7 @@ function onWorker({ data: m }) {
     case "ready":
       setTimeout(updateStore, 500);
       clearCrashFlag();
-      ready = true;
+      ready = true; audioOk = !!m.audio; if (!audioOk) clearAudio();
       ctxMax = m.ctx || 0; ctxUsed = 0; ctxExact = false; setTimeout(() => { updateCtx(); updateOptHint(); }, 0);
       setTimeout(async () => { await refreshSys(); updateMem(); }, 1500); busy = false; textOnly = !!m.textOnly; if (textOnly) clearImage(); els.bar.style.display = "none";
       setStatus(`Prêt · ${els.load.dataset.cfg}`, "ready"); refresh(); if (!matchMedia("(pointer: coarse)").matches) els.input.focus(); if ($("empty")) { $("empty").remove(); showEmpty(); } setTimeout(primeHistory, 0); break;
@@ -1608,7 +1632,7 @@ function renderBot(raw, meta, done) {
 // ---------- Options (mémorisées sur l'appareil) ----------
 const OPT_KEY = "gemma4-options-v1";
 const optEls = { ctx: $("o-ctx"), topk: $("o-topk"), topp: $("o-topp"), comp: $("o-comp"), thr: $("o-thr"), sys: $("o-sys"),
-  maxtok: els.maxtok, temp: els.temp, think: els.think, model: els.model, lite: $("o-lite") };
+  maxtok: els.maxtok, temp: els.temp, think: els.think, model: els.model, lite: $("o-lite"), audio: $("o-audio") };
 function saveOpts() {
   const o = {}; for (const [k, e] of Object.entries(optEls)) o[k] = e.type === "checkbox" ? e.checked : e.value;
   try { localStorage.setItem(OPT_KEY, JSON.stringify(o)); } catch {}
@@ -1722,6 +1746,7 @@ function renderChat() {
     if (m.role === "user") {
       const d = addMsg("user");
       if (m.img) { const im = document.createElement("img"); im.src = m.img; d.appendChild(im); }
+      if (m.audioDur !== undefined) { const v = document.createElement("div"); v.className = "voice"; v.append(icon("graphic_eq", "sm"), `Message vocal (${m.audioDur} s)`); d.appendChild(v); }
       d.appendChild(document.createTextNode(m.text || "")); continue;
     }
     const d = addMsg("bot"); d.innerHTML = '<div class="body"></div><div class="meta"></div>';
@@ -1779,10 +1804,69 @@ document.querySelectorAll("[data-close]").forEach((b) => (b.onclick = closeSheet
 addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheets(); });
 $("newconv").onclick = $("newconv-top").onclick = () => newConv();
 
+// ---------- Audio : micro et fichiers, convertis en WAV 16 kHz mono (≤ 30 s) ----------
+let audioOk = false, pendingAudio = null, recorder = null, recTimer = null, recStart = 0;
+const AUDIO_MAX_S = 30;
+async function toWav16k(blob) {
+  const buf = await blob.arrayBuffer();
+  const AC = window.AudioContext || window.webkitAudioContext;
+  const ctx = new AC(); let decoded;
+  try { decoded = await new Promise((res, rej) => { const p = ctx.decodeAudioData(buf, res, rej); p?.then?.(res, rej); }); } finally { ctx.close?.(); }
+  const dur = Math.min(decoded.duration, AUDIO_MAX_S), rate = 16000, n = Math.max(1, Math.round(dur * rate));
+  const off = new OfflineAudioContext(1, n, rate), src = off.createBufferSource();
+  src.buffer = decoded; src.connect(off.destination); src.start(0, 0, dur);
+  const pcm = (await off.startRendering()).getChannelData(0);
+  const out = new DataView(new ArrayBuffer(44 + pcm.length * 2)), w = (o, t) => [...t].forEach((c, i) => out.setUint8(o + i, c.charCodeAt(0)));
+  w(0, "RIFF"); out.setUint32(4, 36 + pcm.length * 2, true); w(8, "WAVE"); w(12, "fmt "); out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, 1, true);
+  out.setUint32(24, rate, true); out.setUint32(28, rate * 2, true); out.setUint16(32, 2, true); out.setUint16(34, 16, true); w(36, "data"); out.setUint32(40, pcm.length * 2, true);
+  for (let i = 0; i < pcm.length; i++) out.setInt16(44 + i * 2, Math.max(-1, Math.min(1, pcm[i])) * 0x7fff, true);
+  return { wav: new Uint8Array(out.buffer), dur, truncated: decoded.duration > AUDIO_MAX_S };
+}
+async function setAudio(blob, name) {
+  if (!audioOk) { snack("Ce modèle ne prend pas l'audio. Choisissez Gemma 4 E2B ou E4B avec « Audio » activé dans les réglages."); return; }
+  try {
+    const r = await toWav16k(blob);
+    clearAudio();
+    pendingAudio = { wav: r.wav, dur: r.dur, url: URL.createObjectURL(new Blob([r.wav], { type: "audio/wav" })) };
+    const chip = $("audiochip"); chip.querySelector("audio").src = pendingAudio.url;
+    chip.querySelector(".dur").textContent = `${r.dur.toFixed(0)} s${r.truncated ? " (coupé à 30 s)" : ""}`;
+    chip.style.display = "flex"; jlog("info", `audio prêt : ${name || "enregistrement"}, ${r.dur.toFixed(1)} s, ${(r.wav.length / 1024).toFixed(0)} Ko`);
+  } catch (e) { snack("Impossible de lire cet audio : " + (e.message || e)); jlog("error", "audio : " + e); }
+}
+function clearAudio() { if (pendingAudio?.url) URL.revokeObjectURL(pendingAudio.url); pendingAudio = null; $("audiochip").style.display = "none"; }
+$("audiodel").onclick = clearAudio;
+async function toggleRecord() {
+  if (recorder) { recorder.stop(); return; }
+  if (!audioOk || busy) return;
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } }); }
+  catch (e) { snack("Micro inaccessible : autorisez-le dans le navigateur."); jlog("error", "micro : " + e); return; }
+  const chunks = [];
+  recorder = new MediaRecorder(stream);
+  recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+  recorder.onstop = async () => {
+    stream.getTracks().forEach((t) => t.stop()); clearInterval(recTimer);
+    $("recchip").style.display = "none"; $("micbtn").classList.remove("rec"); $("micbtn").replaceChildren(icon("mic"));
+    const type = recorder.mimeType; recorder = null;
+    await setAudio(new Blob(chunks, { type }), "micro");
+  };
+  recorder.start(); recStart = performance.now();
+  $("micbtn").classList.add("rec"); $("micbtn").replaceChildren(icon("stop", "fill")); $("recchip").style.display = "flex";
+  recTimer = setInterval(() => {
+    const t = (performance.now() - recStart) / 1000;
+    $("rectime").textContent = `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+    if (t >= AUDIO_MAX_S) recorder?.stop();
+  }, 250);
+}
+$("micbtn").onclick = toggleRecord;
+$("o-audio").addEventListener("change", () => { if (ready) $("o-hint").textContent = "Audio : rechargez le modèle pour l'appliquer."; });
+window.pocketBrainSetAudio = setAudio; // tests
+
 // ---------- Envoi ----------
 function send() {
+  if (recorder) { recorder.stop(); return; }
   const text = els.input.value.trim();
-  if (!ready || busy || (!text && !pendingImage)) return;
+  if (!ready || busy || (!text && !pendingImage && !pendingAudio)) return;
   const o = opts();
   // Compression automatique si le prochain échange dépasserait le seuil.
   const need = (ctxExact ? ctxUsed : historyTokens()) + estTok(text) + Math.min(+els.maxtok.value || 1024, 512);
@@ -1793,13 +1877,19 @@ function send() {
     const im = document.createElement("img"); im.src = blobUrl(pendingImage); u.appendChild(im);
     content.push({ type: "image" });
   }
+  if (pendingAudio) {
+    const v = document.createElement("div"); v.className = "voice"; const a = document.createElement("audio"); a.controls = true; a.src = blobUrl(new Blob([pendingAudio.wav], { type: "audio/wav" }));
+    v.append(icon("graphic_eq", "sm"), a); u.appendChild(v);
+  }
   u.appendChild(document.createTextNode(text));
-  content.push({ type: "text", text: text || "Décris cette image." });
+  // Sans texte : on demande de répondre au contenu du message vocal (sinon le modèle se contente de le transcrire).
+  const defaultQ = pendingAudio && !text ? "Réponds à la question ou à la demande formulée dans cet audio." : "Décris cette image.";
+  content.push({ type: "text", text: text || defaultQ });
   // Les images des tours précédents ne sont pas renvoyées : on ne garde que le texte.
   const msgs = history.map((h) => ({ role: h.role, content: h.content.filter((c) => c.type === "text") }));
   msgs.push({ role: "user", content });
-  history.push({ role: "user", content: [{ type: "text", text: text || "Décris cette image." }] });
-  const um = convPush({ role: "user", text });
+  history.push({ role: "user", content: [{ type: "text", text: (pendingAudio ? "[message vocal] " : "") + (text || defaultQ) }] });
+  const um = convPush({ role: "user", text, audioDur: pendingAudio ? Math.round(pendingAudio.dur) : undefined });
   if (pendingImage) thumbnail(pendingImage).then((d) => { um.img = d; convSave(); }).catch(() => {});
 
   botEl = addMsg("bot");
@@ -1807,9 +1897,10 @@ function send() {
   busy = true; refresh(); setStatus("Génération…");
   // Ne pas demander plus de tokens qu'il n'en reste dans le contexte.
   const room = ctxMax ? Math.max(64, ctxMax - (ctxExact ? ctxUsed : historyTokens()) - estTok(text) - 16) : Infinity;
-  worker.postMessage({ type: "generate", messages: msgs, image: pendingImage, maxTokens: Math.min(+els.maxtok.value || 1024, room),
+  const audioData = pendingAudio?.wav;
+  worker.postMessage({ type: "generate", audio: audioData, messages: msgs, image: pendingImage, maxTokens: Math.min(+els.maxtok.value || 1024, room),
     temperature: Math.max(0, +els.temp.value || 0), thinking: els.think.checked, system: o.system, topK: o.topK, topP: o.topP, convId: curId });
-  els.input.value = ""; autosize(); clearImage(); scroll();
+  els.input.value = ""; autosize(); clearImage(); clearAudio(); scroll();
 }
 
 els.send.onclick = () => (busy && ready ? worker.postMessage({ type: "stop" }) : send());
@@ -1819,7 +1910,7 @@ function autosize() { els.input.style.height = "auto"; els.input.style.height = 
 els.input.addEventListener("input", autosize);
 
 els.imgbtn.onclick = () => els.imgfile.click();
-els.imgfile.onchange = () => { const f = els.imgfile.files[0]; if (f) setImage(f); els.imgfile.value = ""; };
+els.imgfile.onchange = () => { const f = els.imgfile.files[0]; if (f) (f.type.startsWith("audio/") || /\.(m4a|mp3|wav|ogg|opus|flac|aac|webm)$/i.test(f.name) ? setAudio(f, f.name) : setImage(f)); els.imgfile.value = ""; };
 els.input.addEventListener("paste", (e) => { const f = [...e.clipboardData.files].find((f) => f.type.startsWith("image/")); if (f) { e.preventDefault(); setImage(f); } });
 // Les URL blob: des aperçus sont libérées dès qu'elles ne servent plus.
 const objectUrls = [];
@@ -1829,9 +1920,9 @@ function setImage(f) { if (textOnly) return; pendingImage = f; const chip = els.
 function clearImage() { pendingImage = null; els.imgchip.style.display = "none"; }
 els.imgdel.onclick = clearImage;
 // Glisser-déposer une image n'importe où sur la conversation.
-addEventListener("dragover", (e) => { if ([...e.dataTransfer.items].some((i) => i.type.startsWith("image/"))) { e.preventDefault(); document.body.classList.add("drag"); } });
+addEventListener("dragover", (e) => { if ([...e.dataTransfer.items].some((i) => /^(image|audio)\//.test(i.type))) { e.preventDefault(); document.body.classList.add("drag"); } });
 addEventListener("dragleave", (e) => { if (!e.relatedTarget) document.body.classList.remove("drag"); });
-addEventListener("drop", (e) => { document.body.classList.remove("drag"); const f = [...e.dataTransfer.files].find((x) => x.type.startsWith("image/")); if (f) { e.preventDefault(); setImage(f); } });
+addEventListener("drop", (e) => { document.body.classList.remove("drag"); const f = [...e.dataTransfer.files].find((x) => /^(image|audio)\//.test(x.type)); if (f) { e.preventDefault(); f.type.startsWith("audio/") ? setAudio(f, f.name) : setImage(f); } });
 
 function refresh() {
   const genRunning = busy && ready;
@@ -1842,7 +1933,9 @@ function refresh() {
   els.send.replaceChildren(icon(genRunning ? "stop" : "arrow_upward", genRunning ? "fill" : ""));
   els.send.title = genRunning ? "Arrêter" : "Envoyer";
   els.load.disabled = busy;
-  els.imgbtn.disabled = !ready || textOnly;
+  els.imgbtn.disabled = !ready || (textOnly && !audioOk);
+  $("micbtn").disabled = !ready || !audioOk || (busy && !recorder);
+  $("micbtn").title = audioOk ? "Enregistrer un message vocal" : "Audio indisponible : choisissez Gemma 4 E2B / E4B et activez « Audio » dans les réglages";
   els.imgbtn.title = textOnly ? (caps.mobile || caps.lite ? "Images désactivées sur mobile pour économiser la mémoire" : "Images indisponibles avec ce moteur (mode CPU : limite mémoire WASM de 4 Go)") : "Photo ou image";
   $("start") && ($("start").disabled = busy);
   for (const k of ["model", "hw", "engine", "dtype"]) els[k].disabled = busy;
@@ -1865,6 +1958,7 @@ refresh();
 detect().then(async () => {
   let saved = null; try { saved = JSON.parse(localStorage.getItem(OPT_KEY))?.model; } catch {}
   if (!saved && (caps.os === "iOS" || caps.os === "iPadOS")) els.model.value = "Q06";
+  if (!saved) $("o-audio").checked = !caps.mobile;
   caps.lite = $("o-lite").checked;
   checkPreviousCrash(); await refreshSys(); updateChoices(); refresh(); });
 </script>

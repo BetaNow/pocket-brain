@@ -32,7 +32,9 @@ const P = {
   adv: q.get("adv") ? JSON.parse(q.get("adv")) : null,   // ex. {"convert_weights_on_gpu":false}
   act: q.get("act") || "",                               // FLOAT32 | FLOAT16 | INT16 | INT8
   mtp: q.get("mtp") || "",
-  purge: q.get("purge") === "1",                         // supprime le modèle du cache après l'essai                               // OFF | ON | ADAPTIVE (décodage spéculatif)
+  purge: q.get("purge") === "1",
+  audioUrl: q.get("audio") || "",                        // fichier audio à joindre au message (même origine)
+  audioBe: q.get("audiobe") || "",                       // backend de l'encodeur audio : CPU | GPU                         // supprime le modèle du cache après l'essai                               // OFF | ON | ADAPTIVE (décodage spéculatif)
   run: q.get("run") === "1",
   id: q.get("id") || Math.random().toString(36).slice(2, 8),
 };
@@ -183,6 +185,7 @@ async function run() {
   const settings = { model: blob, backend: L.Backend[P.backend], benchmarkEnabled: true, mainExecutorSettings: { maxNumTokens: P.ctx } };
   if (P.vision) { settings.visionBackend = L.Backend[P.vision]; settings.mainExecutorSettings.maxNumImages = 1; }
   if (P.adv) settings.mainExecutorSettings.advancedSettings = P.adv;
+  if (P.audioBe) settings.audioBackend = L.Backend[P.audioBe];
   if (P.act) settings.activationDataType = L.ActivationDataType[P.act];
   if (P.mtp) settings.speculativeDecodingConfig = { mode: L.SpeculativeDecodingMode[P.mtp] };
   log("engine.create.start", { backend: P.backend, ctx: P.ctx, vision: P.vision || null });
@@ -193,7 +196,9 @@ async function run() {
   const conv = await engine.createConversation({ preface: { extra_context: { enable_thinking: false } },
     sessionConfig: { maxOutputTokens: P.out, samplerParams: { type: L.SamplerType.GREEDY } } });
   log("conversation.created", { gpuLiveMB: MB(gpu.live) });
-  const rd = conv.sendMessageStreaming(P.prompt).getReader();
+  let msg = P.prompt;
+  if (P.audioUrl) { const ab = new Uint8Array(await (await fetch(P.audioUrl)).arrayBuffer()); log("audio", { bytes: ab.length }); msg = { role: "user", content: [{ type: "audio", data: ab }, { type: "text", text: P.prompt }] }; }
+  const rd = conv.sendMessageStreaming(msg).getReader();
   let n = 0, text = "", thought = "";
   for (;;) {
     const { done, value } = await rd.read();
