@@ -899,7 +899,13 @@ const JOURNAL_KEY = "gemma4-journal", journal = [], T0 = performance.now();
 let journalPrecedent = null;
 try { journalPrecedent = JSON.parse(localStorage.getItem(JOURNAL_KEY)); } catch {}
 function jlog(level, text) {
-  journal.push(`${((performance.now() - T0) / 1000).toFixed(1)}s [${level}] ${String(text).slice(0, 2000)}`); if (journal.length > 200) journal.shift();
+  const line = `${((performance.now() - T0) / 1000).toFixed(1)}s [${level}] ${String(text).slice(0, 2000)}`;
+  // La progression d'un téléchargement occupe une seule ligne, mise à jour sur place.
+  const isProgress = /^Téléchargement \d/.test(text);
+  if (isProgress && journal.length && journal[journal.length - 1].includes("] Téléchargement ")) journal[journal.length - 1] = line;
+  else { journal.push(line); if (journal.length > 200) journal.shift(); }
+  if (isProgress && journal.length % 1 === 0 && performance.now() - (jlog.lastSave || 0) < 2000) return; // sauvegarde au plus toutes les 2 s pendant un téléchargement
+  jlog.lastSave = performance.now();
   try { localStorage.setItem(JOURNAL_KEY, JSON.stringify({ debut: new Date(Date.now() - (performance.now() - T0)).toISOString(), lignes: journal })); } catch {}
 }
 addEventListener("error", (e) => jlog("error", `${e.message} @ ${e.filename}:${e.lineno}`));
@@ -1457,7 +1463,8 @@ function onWorker({ data: m }) {
       jlog("error", m.text + (m.stack ? "\n" + m.stack : ""));
       clearCrashFlag();
       if (compressing) { compressing = false; pendingSend = null; stopPhase(); addSys("Compression impossible : " + m.text); }
-      if (!ready && loadedCfg?.engine === "litert" && els.engine.value === "auto" && !fallbackTried) {
+      // Repli vers transformers.js : pas sur mobile, où il garde les fichiers en mémoire et fait tuer l'onglet.
+      if (!ready && loadedCfg?.engine === "litert" && els.engine.value === "auto" && !fallbackTried && !caps.mobile) {
         fallbackTried = true;
         caps.litertBroken = true; litertErr = m.text;
         console.warn("LiteRT-LM a échoué, repli sur transformers.js :", m.text);
