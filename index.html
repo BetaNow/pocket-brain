@@ -88,6 +88,16 @@ main { flex: 1; overflow-y: auto; padding: 8px 16px 16px; }
 .wrap { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
 .msg { word-wrap: break-word; max-width: 86%; }
 .msg.user { background: var(--primary-container); color: var(--on-primary-container); align-self: flex-end; padding: 10px 16px; border-radius: 20px 20px 4px 20px; white-space: pre-wrap; }
+/* Modifier un message envoyé */
+.msg.user { position: relative; }
+.msg.user .editbtn { user-select: none; position: absolute; left: -44px; bottom: 0; width: 36px; height: 36px; opacity: 0; transition: opacity .15s; }
+.msg.user:hover .editbtn, .msg.user .editbtn:focus-visible { opacity: 1; }
+@media (pointer: coarse) { .msg.user .editbtn { opacity: .75; } }
+.msg.user.editing { width: 86%; white-space: normal; }
+.msg.user.editing textarea { width: 100%; border: none; background: transparent; color: inherit; resize: none; padding: 0; min-height: 24px; max-height: 40vh; font: inherit; outline: none; }
+.msg.user .editbar { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: 8px; flex-wrap: wrap; }
+.msg.user .editbar .hint { flex: 1; font-size: 12px; opacity: .8; }
+.msg.user .editbar button:not(.primary) { color: inherit; }
 .msg.user img { max-width: 100%; width: 240px; max-height: 240px; object-fit: cover; border-radius: 14px; display: block; margin: 2px -8px 8px; }
 .msg.bot { align-self: flex-start; max-width: 100%; display: grid; grid-template-columns: 32px 1fr; gap: 0 10px; }
 .msg.bot::before { content: "auto_awesome"; font-family: "Material Symbols Rounded"; font-size: 18px; width: 32px; height: 32px; border-radius: 50%; background: var(--tertiary-container); color: var(--on-tertiary-container); display: grid; place-items: center; grid-row: 1 / span 3; font-variation-settings: "FILL" 1; }
@@ -679,9 +689,9 @@ async function loadLitert({ litert, mobile, lite, ctxOverride, ctxOpt, audio }) 
 
 // Conversation LiteRT (cache KV) liée à une conversation de l'interface : réutilisée tant que
 // l'identifiant, les réglages et la longueur de l'historique concordent, recréée sinon.
-async function ensureConv(past, { maxTokens, temperature, thinking, system, topK, topP, convId }) {
+async function ensureConv(past, { maxTokens, temperature, thinking, system, topK, topP, convId, reset }) {
   const key = JSON.stringify([convId, maxTokens, temperature, thinking, system, topK, topP]);
-  if (!lConv || lConvKey !== key || lConvLen !== past.length) {
+  if (!lConv || reset || lConvKey !== key || lConvLen !== past.length) {
     await lConv?.delete?.().catch(() => {});
     lConv = await lEngine.createConversation({
       // Historique chargé dans le cache KV tout de suite, mais seulement s'il y en a un : certains
@@ -1671,19 +1681,40 @@ function addMsg(cls) {
 // Défilement : on suit la réponse tant que l'utilisateur est en bas ; s'il remonte, on le laisse lire.
 let stick = true;
 const tobottom = document.getElementById("tobottom");
-function atBottom() { const m = els.main; return m.scrollHeight - m.scrollTop - m.clientHeight < 40; }
+function atBottom(px = 40) { const m = els.main; return m.scrollHeight - m.scrollTop - m.clientHeight < px; }
 function updateToBottom() { tobottom.hidden = stick || atBottom(); }
+let lastTop = 0, lastH = 0, hold = false;
 function scroll(force) {
+  const m = els.main;
+  // L'utilisateur a remonté depuis notre dernier défilement mais l'événement « scroll » n'est pas encore
+  // arrivé (il est asynchrone) : on le voit ici, sinon le jeton suivant le ramènerait en bas.
+  if (!force && m.scrollTop < lastTop - 0.5 && m.scrollHeight >= lastH) stick = false;
   if (force) stick = true;
-  if (stick) els.main.scrollTop = els.main.scrollHeight;
+  // Doigt posé ou barre de défilement tenue : on ne bouge rien sous la main de l'utilisateur.
+  if (stick && (force || !hold)) m.scrollTop = m.scrollHeight;
+  lastTop = els.main.scrollTop; lastH = els.main.scrollHeight;
   updateToBottom();
 }
-els.main.addEventListener("scroll", () => { stick = atBottom(); updateToBottom(); }, { passive: true });
+// Tout mouvement vers le haut décroche (même de quelques pixels, sinon la page fait le yo-yo) ;
+// on ne raccroche qu'en revenant tout en bas. Un contenu qui rétrécit (réflexion repliée) n'est pas un geste.
+els.main.addEventListener("scroll", () => {
+  const m = els.main;
+  if (m.scrollTop < lastTop - 0.5 && m.scrollHeight >= lastH) stick = false;
+  else if (atBottom(4)) stick = true;
+  lastTop = m.scrollTop; lastH = m.scrollHeight;
+  updateToBottom();
+}, { passive: true });
 // Remonter (molette, doigt, clavier) décroche immédiatement, même avant le prochain jeton.
 els.main.addEventListener("wheel", (e) => { if (e.deltaY < 0) { stick = false; updateToBottom(); } }, { passive: true });
 let touchY = 0;
-els.main.addEventListener("touchstart", (e) => { touchY = e.touches[0].clientY; }, { passive: true });
-els.main.addEventListener("touchmove", (e) => { if (e.touches[0].clientY > touchY + 2) { stick = false; updateToBottom(); } touchY = e.touches[0].clientY; }, { passive: true });
+els.main.addEventListener("touchstart", (e) => { hold = true; touchY = e.touches[0].clientY; }, { passive: true });
+els.main.addEventListener("touchmove", (e) => { if (e.touches[0].clientY > touchY) { stick = false; updateToBottom(); } touchY = e.touches[0].clientY; }, { passive: true });
+const release = () => { if (hold) { hold = false; scroll(); } };
+els.main.addEventListener("touchend", (e) => { if (!e.touches.length) release(); }, { passive: true });
+els.main.addEventListener("touchcancel", release, { passive: true });
+// Clic sur la barre de défilement (la cible est alors <main> lui-même).
+els.main.addEventListener("mousedown", (e) => { if (e.target === els.main) hold = true; });
+window.addEventListener("mouseup", release);
 els.main.addEventListener("keydown", (e) => { if (["ArrowUp", "PageUp", "Home"].includes(e.key)) stick = false; });
 // Saut direct : un défilement animé émettrait des positions intermédiaires qui décrocheraient le suivi.
 tobottom.querySelector("button").onclick = () => scroll(true);
@@ -1817,13 +1848,13 @@ function renderChat() {
   const c = cur();
   $("convtitle").textContent = c?.title || "Nouvelle conversation";
   if (!c || !c.msgs.length) { showEmpty(); return; }
-  for (const m of c.msgs) {
+  for (const [i, m] of c.msgs.entries()) {
     if (m.role === "sys") { const d = addMsg("sys"); d.append(icon("compress", "sm"), m.text); continue; }
     if (m.role === "user") {
       const d = addMsg("user");
       if (m.img) { const im = document.createElement("img"); im.src = m.img; d.appendChild(im); }
       if (m.audioDur !== undefined) { const v = document.createElement("div"); v.className = "voice"; v.append(icon("graphic_eq", "sm"), `Message vocal (${m.audioDur} s)`); d.appendChild(v); }
-      d.appendChild(document.createTextNode(m.text || "")); continue;
+      d.appendChild(document.createTextNode(m.text || "")); addEditBtn(d, i); continue;
     }
     const d = addMsg("bot"); d.innerHTML = '<div class="body"></div><div class="meta"></div>';
     if (m.thinking) { const det = document.createElement("details"); det.className = "think"; det.innerHTML = "<summary>Réflexion</summary><div></div>"; det.querySelector("div").textContent = m.thinking; d.prepend(det); }
@@ -1939,14 +1970,16 @@ $("o-audio").addEventListener("change", () => { if (ready) $("o-hint").textConte
 window.pocketBrainSetAudio = setAudio; // tests
 
 // ---------- Envoi ----------
-function send() {
-  if (recorder) { recorder.stop(); return; }
-  const text = els.input.value.trim();
+// edited : texte d'un message modifié et renvoyé (les pièces jointes du compositeur ne sont pas utilisées).
+function send(edited) {
+  if (recorder && edited === undefined) { recorder.stop(); return; }
+  const text = (edited ?? els.input.value).trim();
+  const pendingImage = edited === undefined ? pendingImageCur() : null, pendingAudio = edited === undefined ? pendingAudioCur() : null;
   if (!ready || busy || (!text && !pendingImage && !pendingAudio)) return;
   const o = opts();
   // Compression automatique si le prochain échange dépasserait le seuil.
   const need = (ctxExact ? ctxUsed : historyTokens()) + estTok(text) + Math.min(+els.maxtok.value || 1024, 512);
-  if (o.comp && ctxMax && need > ctxMax * o.thr && history.length >= 2) return compress(() => send());
+  if (o.comp && ctxMax && need > ctxMax * o.thr && history.length >= 2) return compress(() => send(edited));
   const u = addMsg("user");
   const content = [];
   if (pendingImage) {
@@ -1959,7 +1992,7 @@ function send() {
   }
   u.appendChild(document.createTextNode(text));
   // Sans texte : on demande de répondre au contenu du message vocal (sinon le modèle se contente de le transcrire).
-  const defaultQ = pendingAudio && !text ? "Réponds à la question ou à la demande formulée dans cet audio." : "Décris cette image.";
+  const defaultQ = pendingAudio && !text ? AUDIO_Q : "Décris cette image.";
   content.push({ type: "text", text: text || defaultQ });
   // Les images des tours précédents ne sont pas renvoyées : on ne garde que le texte.
   const msgs = history.map((h) => ({ role: h.role, content: h.content.filter((c) => c.type === "text") }));
@@ -1967,6 +2000,7 @@ function send() {
   history.push({ role: "user", content: [{ type: "text", text: (pendingAudio ? "[message vocal] " : "") + (text || defaultQ) }] });
   const um = convPush({ role: "user", text, audioDur: pendingAudio ? Math.round(pendingAudio.dur) : undefined });
   if (pendingImage) thumbnail(pendingImage).then((d) => { um.img = d; convSave(); }).catch(() => {});
+  addEditBtn(u, cur().msgs.indexOf(um));
 
   botEl = addMsg("bot");
   botEl.innerHTML = '<div class="body cursor"></div><div class="meta"></div>';
@@ -1975,8 +2009,65 @@ function send() {
   const room = ctxMax ? Math.max(64, ctxMax - (ctxExact ? ctxUsed : historyTokens()) - estTok(text) - 16) : Infinity;
   const audioData = pendingAudio?.wav;
   worker.postMessage({ type: "generate", audio: audioData, messages: msgs, image: pendingImage, maxTokens: Math.min(+els.maxtok.value || 1024, room),
-    temperature: Math.max(0, +els.temp.value || 0), thinking: els.think.checked, system: o.system, topK: o.topK, topP: o.topP, convId: curId });
-  els.input.value = ""; autosize(); clearImage(); clearAudio(); scroll(true);
+    temperature: Math.max(0, +els.temp.value || 0), thinking: els.think.checked, system: o.system, topK: o.topK, topP: o.topP, convId: curId, reset: edited !== undefined });
+  if (edited === undefined) { els.input.value = ""; autosize(); clearImage(); clearAudio(); }
+  scroll(true);
+}
+function pendingImageCur() { return pendingImage; }
+function pendingAudioCur() { return pendingAudio; }
+
+// ---------- Modifier un message et le renvoyer ----------
+const AUDIO_Q = "Réponds à la question ou à la demande formulée dans cet audio.";
+function addEditBtn(d, i) {
+  d.dataset.i = i;
+  const b = document.createElement("button"); b.className = "icon editbtn"; b.title = "Modifier et renvoyer"; b.setAttribute("aria-label", b.title);
+  b.appendChild(icon("edit", "sm")); d.appendChild(b);
+}
+els.chat.addEventListener("click", (e) => {
+  const d = e.target.closest(".editbtn")?.closest(".msg.user"); if (!d) return;
+  if (busy) return snack("Attendez la fin de la réponse pour modifier un message.");
+  startEdit(d);
+});
+function startEdit(d) {
+  const i = +d.dataset.i, m = cur()?.msgs[i]; if (!m) return;
+  els.chat.querySelector(".msg.user.editing")?._cancel?.();
+  const old = [...d.childNodes];
+  const ta = document.createElement("textarea"); ta.value = m.text || ""; ta.rows = 1; ta.setAttribute("aria-label", "Message modifié");
+  const bar = document.createElement("div"); bar.className = "editbar";
+  if (m.img || m.audioDur !== undefined) { const h = document.createElement("span"); h.className = "hint"; h.textContent = "La pièce jointe ne sera pas renvoyée."; bar.appendChild(h); }
+  const cancel = document.createElement("button"); cancel.textContent = "Annuler";
+  const ok = document.createElement("button"); ok.className = "primary"; ok.textContent = "Envoyer";
+  bar.append(cancel, ok);
+  d.classList.add("editing"); d.replaceChildren(ta, bar);
+  const fit = () => { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + "px"; ok.disabled = !ta.value.trim(); };
+  fit(); ta.oninput = fit; ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+  d._cancel = () => { d.classList.remove("editing"); d.replaceChildren(...old); d._cancel = null; };
+  cancel.onclick = d._cancel;
+  ok.onclick = () => resendFrom(i, ta.value);
+  ta.onkeydown = (e) => {
+    if (e.key === "Escape") d._cancel();
+    else if (e.key === "Enter" && !e.shiftKey && !matchMedia("(pointer: coarse)").matches) { e.preventDefault(); ok.click(); }
+  };
+}
+// Coupe la conversation juste avant le message i, reconstruit l'historique du modèle à partir des
+// messages affichés (un éventuel résumé de compression ne vaut plus), puis renvoie le texte modifié.
+function resendFrom(i, text) {
+  text = text.trim(); const c = cur();
+  if (!text || !c) return;
+  if (!ready || busy) return snack(ready ? "Attendez la fin de la réponse." : "Démarrez le modèle pour renvoyer le message.");
+  c.msgs = c.msgs.slice(0, i).filter((m) => m.role !== "sys");
+  if (!c.msgs.length) c.title = "";
+  history = [];
+  for (const [k, m] of c.msgs.entries()) {
+    // Un message resté sans réponse (erreur, arrêt) n'est pas envoyé au modèle, comme lors de l'envoi.
+    if (m.role === "user" && c.msgs[k + 1]?.role !== "assistant") continue;
+    const audio = m.audioDur !== undefined;
+    const t = m.role === "user" ? (audio ? "[message vocal] " : "") + (m.text || (audio ? AUDIO_Q : "Décris cette image.")) : m.text || "";
+    history.push({ role: m.role, content: [{ type: "text", text: t }] });
+  }
+  ctxUsed = 0; ctxExact = false;
+  convSave(); renderChat(); updateCtx();
+  send(text);
 }
 
 els.send.onclick = () => (busy && ready ? worker.postMessage({ type: "stop" }) : send());
