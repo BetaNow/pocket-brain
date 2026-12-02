@@ -152,6 +152,11 @@ footer { background: var(--surface); padding: 4px 12px; padding-bottom: max(10px
 #imgbtn { color: var(--on-surface-variant); }
 #send { width: 48px; height: 48px; padding: 0; border-radius: 50%; flex: none; background: var(--primary); color: var(--on-primary); }
 #send:disabled { background: var(--surface-highest); color: var(--on-surface-variant); opacity: 1; }
+/* Bouton « revenir en bas » : visible quand on a remonté la discussion */
+#tobottom { position: sticky; bottom: 4px; display: flex; justify-content: center; pointer-events: none; height: 0; overflow: visible; }
+#tobottom button { pointer-events: auto; transform: translateY(-52px); width: 40px; height: 40px; padding: 0; border-radius: 50%;
+  background: var(--surface-highest); color: var(--on-surface); box-shadow: 0 2px 6px rgba(0,0,0,.3); transition: opacity .15s; }
+#tobottom[hidden] { display: none; }
 body.drag main { outline: 3px dashed var(--primary); outline-offset: -10px; border-radius: 16px; }
 
 /* Tiroirs M3 (navigation drawer / bottom-sheet-like) */
@@ -219,7 +224,7 @@ details.risks b { color: var(--on-surface); font-weight: 500; }
 </div>
 <div id="bar"><div></div></div>
 
-<main id="main"><div class="wrap" id="chat"></div></main>
+<main id="main"><div class="wrap" id="chat"></div><div id="tobottom" hidden><button class="icon" title="Aller en bas" aria-label="Aller en bas"><span class="ms">arrow_downward</span></button></div></main>
 
 <footer><div class="inner">
   <div id="ctxmeter" hidden><div class="ctxbar"><div class="ctxfill"></div><div class="ctxthr"></div></div><span id="ctxtext"></span><button id="compress" title="Résumer les anciens échanges pour libérer du contexte"><span class="ms">compress</span>Compresser</button></div>
@@ -1663,7 +1668,25 @@ function addMsg(cls) {
   const d = document.createElement("div"); d.className = "msg " + cls;
   els.chat.appendChild(d); return d;
 }
-function scroll() { els.main.scrollTop = els.main.scrollHeight; }
+// Défilement : on suit la réponse tant que l'utilisateur est en bas ; s'il remonte, on le laisse lire.
+let stick = true;
+const tobottom = document.getElementById("tobottom");
+function atBottom() { const m = els.main; return m.scrollHeight - m.scrollTop - m.clientHeight < 40; }
+function updateToBottom() { tobottom.hidden = stick || atBottom(); }
+function scroll(force) {
+  if (force) stick = true;
+  if (stick) els.main.scrollTop = els.main.scrollHeight;
+  updateToBottom();
+}
+els.main.addEventListener("scroll", () => { stick = atBottom(); updateToBottom(); }, { passive: true });
+// Remonter (molette, doigt, clavier) décroche immédiatement, même avant le prochain jeton.
+els.main.addEventListener("wheel", (e) => { if (e.deltaY < 0) { stick = false; updateToBottom(); } }, { passive: true });
+let touchY = 0;
+els.main.addEventListener("touchstart", (e) => { touchY = e.touches[0].clientY; }, { passive: true });
+els.main.addEventListener("touchmove", (e) => { if (e.touches[0].clientY > touchY + 2) { stick = false; updateToBottom(); } touchY = e.touches[0].clientY; }, { passive: true });
+els.main.addEventListener("keydown", (e) => { if (["ArrowUp", "PageUp", "Home"].includes(e.key)) stick = false; });
+// Saut direct : un défilement animé émettrait des positions intermédiaires qui décrocheraient le suivi.
+tobottom.querySelector("button").onclick = () => scroll(true);
 
 function renderBot(raw, meta, done) {
   if (!botEl) return;
@@ -1806,7 +1829,7 @@ function renderChat() {
     if (m.thinking) { const det = document.createElement("details"); det.className = "think"; det.innerHTML = "<summary>Réflexion</summary><div></div>"; det.querySelector("div").textContent = m.thinking; d.prepend(det); }
     d.querySelector(".body").innerHTML = md(m.text || ""); setMeta(d.querySelector(".meta"), m.meta || "");
   }
-  scroll();
+  scroll(true);
 }
 function openConv(id) {
   if (busy) return;
@@ -1953,7 +1976,7 @@ function send() {
   const audioData = pendingAudio?.wav;
   worker.postMessage({ type: "generate", audio: audioData, messages: msgs, image: pendingImage, maxTokens: Math.min(+els.maxtok.value || 1024, room),
     temperature: Math.max(0, +els.temp.value || 0), thinking: els.think.checked, system: o.system, topK: o.topK, topP: o.topP, convId: curId });
-  els.input.value = ""; autosize(); clearImage(); clearAudio(); scroll();
+  els.input.value = ""; autosize(); clearImage(); clearAudio(); scroll(true);
 }
 
 els.send.onclick = () => (busy && ready ? worker.postMessage({ type: "stop" }) : send());
